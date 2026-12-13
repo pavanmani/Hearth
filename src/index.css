@@ -1,0 +1,53 @@
+@import "tailwindcss";
+
+@theme {
+  --font-sans: "Instrument Sans Variable", ui-sans-serif, system-ui, sans-serif;
+  --font-serif: "Young Serif", Georgia, serif;
+
+  --color-paper: #f2f4ef;
+  --color-surface: #ffffff;
+  --color-ink: #17211c;
+  --color-muted: #5f6e66;
+  --color-line: #dce2d8;
+  --color-leaf: #1f4d3a;
+  --color-leaf-soft: #e2ebe3;
+  --color-turmeric: #e8a317;
+  --color-yolk: #fbefc9;
+  --color-chili: #b23f28;
+  --color-chili-soft: #f8e3dd;
+}
+
+@layer base {
+  html {
+    -webkit-tap-highlight-color: transparent;
+  }
+  body {
+    @apply bg-paper text-ink font-sans antialiased;
+    font-size: 16px;
+    line-height: 1.45;
+  }
+  :focus-visible {
+    outline: 2px solid var(--color-leaf);
+    outline-offset: 2px;
+  }
+  input, textarea, select {
+    @apply w-full rounded-lg border border-line bg-surface px-3 py-2.5 text-base text-ink;
+  }
+  input:focus, textarea:focus, select:focus {
+    @apply border-leaf outline-none;
+  }
+  @media (prefers-reduced-motion: reduce) {
+    *, *::before, *::after { transition: none !important; animation: none !important; }
+  }
+}
+
+@utility pb-safe {
+  padding-bottom: max(env(safe-area-inset-bottom), 0.5rem);
+}
+
+@utility no-scrollbar {
+  scrollbar-width: none;
+  &::-webkit-scrollbar {
+    display: none;
+  }
+}
