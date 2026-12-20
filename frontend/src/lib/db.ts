@@ -16,8 +16,8 @@ function clean<T extends object>(o: T): T {
   return Object.fromEntries(Object.entries(o).filter(([, v]) => v !== undefined)) as T
 }
 
-/** HTTP error with the server's explanation (ASP.NET problem details) when there is one. */
-async function request<R = void>(method: string, path: string, body?: unknown): Promise<R> {
+/** Calls the Hearth API. HTTP error with the server's explanation (ASP.NET problem details) when there is one. */
+export async function request<R = void>(method: string, path: string, body?: unknown): Promise<R> {
   const res = await fetch(`/api/${path}`, {
     method,
     headers: body === undefined ? undefined : { 'Content-Type': 'application/json' },

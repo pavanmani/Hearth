@@ -30,6 +30,8 @@ export default defineConfig({
         // API calls must always reach the server, never fall back to the cached app shell.
         navigateFallbackDenylist: [/^\/api\//],
         globPatterns: ['**/*.{js,css,html,woff2,png,svg,ico}'],
+        // Push notifications (public/push-sw.js): the nightly money reminder.
+        importScripts: ['push-sw.js'],
       },
     }),
   ],

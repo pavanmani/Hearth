@@ -69,6 +69,9 @@ export interface Profile {
   protein_target_g: number
   no_repeat_days: number
   egg_weekdays: number[]
+  /** Nightly "settle your money" push; set by the server's defaults. */
+  money_reminder_enabled?: boolean
+  money_reminder_time?: string
 }
 
 export interface Tables {

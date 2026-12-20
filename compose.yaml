@@ -16,6 +16,12 @@ services:
     environment:
       Auth__Mode: Tailscale
       Auth__AllowedLogins__0: ${HEARTH_TAILSCALE_LOGIN:?Set HEARTH_TAILSCALE_LOGIN in .env}
+      # Nightly money reminder (push). Empty keys: push stays off. See deploy/SERVER-SETUP.md step 12.
+      Push__VapidPublicKey: ${HEARTH_VAPID_PUBLIC:-}
+      Push__VapidPrivateKey: ${HEARTH_VAPID_PRIVATE:-}
+      Push__Subject: ${HEARTH_VAPID_SUBJECT:-}
+      # Due dates, autopost and the reminder time follow this zone.
+      Reminders__TimeZone: ${HEARTH_TIMEZONE:-Asia/Kolkata}
     volumes:
       - hearth-data:/data
 

@@ -12,6 +12,8 @@ import { ActivityRow } from '../tracker/ActivityRow'
 import { isScheduled } from '../tracker/streaks'
 import { groupNotes } from '../notes/group'
 import { NoteRow } from '../notes/NoteRow'
+import { moneyApi, useMoneyQuery } from '../money/api'
+import { OccurrenceRow } from '../money/BillsPage'
 
 export function TodayPage() {
   const today = todayISO()
@@ -32,6 +34,7 @@ export function TodayPage() {
         </p>
       )}
       <Lunch today={today} />
+      <MoneyDue today={today} />
       <Habits today={today} />
       <Reminders today={today} />
     </>
@@ -109,6 +112,17 @@ function Reminders({ today }: { today: string }) {
       ) : (
         <Panel>{list.map((n) => <NoteRow key={n.id} note={n} today={today} />)}</Panel>
       )}
+    </Section>
+  )
+}
+
+/** Bills overdue or coming due, and auto-posted entries to confirm. Hidden when there's nothing, and in demo mode (no server). */
+function MoneyDue({ today }: { today: string }) {
+  const items = useMoneyQuery(['attention'], moneyApi.attention, !isDemo).data ?? []
+  if (items.length === 0) return null
+  return (
+    <Section title="Money" action={<Link to="/money/bills" className="text-sm font-semibold text-leaf">All bills</Link>}>
+      <Panel>{items.slice(0, 6).map((o) => <OccurrenceRow key={`${o.recurring_id}-${o.due_date}`} o={o} today={today} />)}</Panel>
     </Section>
   )
 }

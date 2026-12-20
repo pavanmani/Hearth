@@ -17,6 +17,81 @@ namespace Hearth.Api.Data.Migrations.Sqlite
 #pragma warning disable 612, 618
             modelBuilder.HasAnnotation("ProductVersion", "10.0.16");
 
+            modelBuilder.Entity("Hearth.Api.Data.Account", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("TEXT")
+                        .HasColumnName("id");
+
+                    b.Property<bool>("Archived")
+                        .HasColumnType("INTEGER")
+                        .HasColumnName("archived");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("TEXT")
+                        .HasColumnName("created_at");
+
+                    b.Property<long?>("CreditLimitPaise")
+                        .HasColumnType("INTEGER")
+                        .HasColumnName("credit_limit_paise");
+
+                    b.Property<int?>("DueDay")
+                        .HasColumnType("INTEGER")
+                        .HasColumnName("due_day");
+
+                    b.Property<string>("Institution")
+                        .HasColumnType("TEXT")
+                        .HasColumnName("institution");
+
+                    b.Property<string>("Kind")
+                        .IsRequired()
+                        .HasColumnType("TEXT")
+                        .HasColumnName("kind");
+
+                    b.Property<string>("Last4")
+                        .HasColumnType("TEXT")
+                        .HasColumnName("last4");
+
+                    b.Property<string>("Name")
+                        .IsRequired()
+                        .HasColumnType("TEXT")
+                        .HasColumnName("name");
+
+                    b.Property<string>("Notes")
+                        .HasColumnType("TEXT")
+                        .HasColumnName("notes");
+
+                    b.Property<long>("OpeningBalancePaise")
+                        .HasColumnType("INTEGER")
+                        .HasColumnName("opening_balance_paise");
+
+                    b.Property<DateOnly>("OpeningDate")
+                        .HasColumnType("TEXT")
+                        .HasColumnName("opening_date");
+
+                    b.Property<int>("SortOrder")
+                        .HasColumnType("INTEGER")
+                        .HasColumnName("sort_order");
+
+                    b.Property<int?>("StatementDay")
+                        .HasColumnType("INTEGER")
+                        .HasColumnName("statement_day");
+
+                    b.HasKey("Id");
+
+                    b.ToTable("accounts", null, t =>
+                        {
+                            t.HasCheckConstraint("ck_accounts_credit_limit", "credit_limit_paise IS NULL OR credit_limit_paise >= 0");
+
+                            t.HasCheckConstraint("ck_accounts_due_day", "due_day IS NULL OR due_day BETWEEN 1 AND 31");
+
+                            t.HasCheckConstraint("ck_accounts_kind", "kind IN ('bank', 'cash', 'wallet', 'card', 'loan')");
+
+                            t.HasCheckConstraint("ck_accounts_statement_day", "statement_day IS NULL OR statement_day BETWEEN 1 AND 31");
+                        });
+                });
+
             modelBuilder.Entity("Hearth.Api.Data.Activity", b =>
                 {
                     b.Property<Guid>("Id")
@@ -99,6 +174,56 @@ namespace Hearth.Api.Data.Migrations.Sqlite
                     b.ToTable("activity_logs", (string)null);
                 });
 
+            modelBuilder.Entity("Hearth.Api.Data.Category", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("TEXT")
+                        .HasColumnName("id");
+
+                    b.Property<bool>("Archived")
+                        .HasColumnType("INTEGER")
+                        .HasColumnName("archived");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("TEXT")
+                        .HasColumnName("created_at");
+
+                    b.Property<string>("Key")
+                        .HasColumnType("TEXT")
+                        .HasColumnName("key");
+
+                    b.Property<string>("Kind")
+                        .IsRequired()
+                        .HasColumnType("TEXT")
+                        .HasColumnName("kind");
+
+                    b.Property<string>("Name")
+                        .IsRequired()
+                        .HasColumnType("TEXT")
+                        .HasColumnName("name");
+
+                    b.Property<Guid?>("ParentId")
+                        .HasColumnType("TEXT")
+                        .HasColumnName("parent_id");
+
+                    b.Property<int>("SortOrder")
+                        .HasColumnType("INTEGER")
+                        .HasColumnName("sort_order");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("Key")
+                        .IsUnique();
+
+                    b.HasIndex("ParentId");
+
+                    b.ToTable("categories", null, t =>
+                        {
+                            t.HasCheckConstraint("ck_categories_kind", "kind IN ('expense', 'income')");
+                        });
+                });
+
             modelBuilder.Entity("Hearth.Api.Data.DaySetting", b =>
                 {
                     b.Property<Guid>("Id")
@@ -120,6 +245,87 @@ namespace Hearth.Api.Data.Migrations.Sqlite
                         .IsUnique();
 
                     b.ToTable("day_settings", (string)null);
+                });
+
+            modelBuilder.Entity("Hearth.Api.Data.Holding", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("TEXT")
+                        .HasColumnName("id");
+
+                    b.Property<bool>("Archived")
+                        .HasColumnType("INTEGER")
+                        .HasColumnName("archived");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("TEXT")
+                        .HasColumnName("created_at");
+
+                    b.Property<string>("Institution")
+                        .HasColumnType("TEXT")
+                        .HasColumnName("institution");
+
+                    b.Property<string>("Kind")
+                        .IsRequired()
+                        .HasColumnType("TEXT")
+                        .HasColumnName("kind");
+
+                    b.Property<DateOnly?>("MaturityDate")
+                        .HasColumnType("TEXT")
+                        .HasColumnName("maturity_date");
+
+                    b.Property<string>("Name")
+                        .IsRequired()
+                        .HasColumnType("TEXT")
+                        .HasColumnName("name");
+
+                    b.Property<string>("Notes")
+                        .HasColumnType("TEXT")
+                        .HasColumnName("notes");
+
+                    b.Property<long>("OpeningInvestedPaise")
+                        .HasColumnType("INTEGER")
+                        .HasColumnName("opening_invested_paise");
+
+                    b.HasKey("Id");
+
+                    b.ToTable("holdings", null, t =>
+                        {
+                            t.HasCheckConstraint("ck_holdings_kind", "kind IN ('mutual_fund', 'stock', 'fd', 'rd', 'ppf', 'epf', 'nps', 'gold', 'bond', 'other')");
+
+                            t.HasCheckConstraint("ck_holdings_opening_invested", "opening_invested_paise >= 0");
+                        });
+                });
+
+            modelBuilder.Entity("Hearth.Api.Data.HoldingValue", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("TEXT")
+                        .HasColumnName("id");
+
+                    b.Property<DateOnly>("Date")
+                        .HasColumnType("TEXT")
+                        .HasColumnName("date");
+
+                    b.Property<Guid>("HoldingId")
+                        .HasColumnType("TEXT")
+                        .HasColumnName("holding_id");
+
+                    b.Property<long>("ValuePaise")
+                        .HasColumnType("INTEGER")
+                        .HasColumnName("value_paise");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("HoldingId", "Date")
+                        .IsUnique();
+
+                    b.ToTable("holding_values", null, t =>
+                        {
+                            t.HasCheckConstraint("ck_holding_values_value", "value_paise >= 0");
+                        });
                 });
 
             modelBuilder.Entity("Hearth.Api.Data.MealPlan", b =>
@@ -217,6 +423,18 @@ namespace Hearth.Api.Data.Migrations.Sqlite
                         .HasColumnType("TEXT")
                         .HasColumnName("egg_weekdays");
 
+                    b.Property<bool>("MoneyReminderEnabled")
+                        .HasColumnType("INTEGER")
+                        .HasColumnName("money_reminder_enabled");
+
+                    b.Property<DateOnly?>("MoneyReminderSentOn")
+                        .HasColumnType("TEXT")
+                        .HasColumnName("money_reminder_sent_on");
+
+                    b.Property<TimeOnly>("MoneyReminderTime")
+                        .HasColumnType("TEXT")
+                        .HasColumnName("money_reminder_time");
+
                     b.Property<int>("NoRepeatDays")
                         .HasColumnType("INTEGER")
                         .HasColumnName("no_repeat_days");
@@ -228,6 +446,44 @@ namespace Hearth.Api.Data.Migrations.Sqlite
                     b.HasKey("Id");
 
                     b.ToTable("profiles", (string)null);
+                });
+
+            modelBuilder.Entity("Hearth.Api.Data.PushSubscription", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("TEXT")
+                        .HasColumnName("id");
+
+                    b.Property<string>("Auth")
+                        .IsRequired()
+                        .HasColumnType("TEXT")
+                        .HasColumnName("auth");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("TEXT")
+                        .HasColumnName("created_at");
+
+                    b.Property<string>("Endpoint")
+                        .IsRequired()
+                        .HasColumnType("TEXT")
+                        .HasColumnName("endpoint");
+
+                    b.Property<DateTimeOffset?>("LastOkAt")
+                        .HasColumnType("TEXT")
+                        .HasColumnName("last_ok_at");
+
+                    b.Property<string>("P256dh")
+                        .IsRequired()
+                        .HasColumnType("TEXT")
+                        .HasColumnName("p256dh");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("Endpoint")
+                        .IsUnique();
+
+                    b.ToTable("push_subscriptions", (string)null);
                 });
 
             modelBuilder.Entity("Hearth.Api.Data.Recipe", b =>
@@ -290,11 +546,227 @@ namespace Hearth.Api.Data.Migrations.Sqlite
                         });
                 });
 
+            modelBuilder.Entity("Hearth.Api.Data.Recurring", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("TEXT")
+                        .HasColumnName("id");
+
+                    b.Property<Guid>("AccountId")
+                        .HasColumnType("TEXT")
+                        .HasColumnName("account_id");
+
+                    b.Property<bool>("Active")
+                        .HasColumnType("INTEGER")
+                        .HasColumnName("active");
+
+                    b.Property<long?>("AmountPaise")
+                        .HasColumnType("INTEGER")
+                        .HasColumnName("amount_paise");
+
+                    b.Property<bool>("Autopay")
+                        .HasColumnType("INTEGER")
+                        .HasColumnName("autopay");
+
+                    b.Property<Guid?>("CategoryId")
+                        .HasColumnType("TEXT")
+                        .HasColumnName("category_id");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("TEXT")
+                        .HasColumnName("created_at");
+
+                    b.Property<DateOnly?>("EndsOn")
+                        .HasColumnType("TEXT")
+                        .HasColumnName("ends_on");
+
+                    b.Property<int?>("EveryMonths")
+                        .HasColumnType("INTEGER")
+                        .HasColumnName("every_months");
+
+                    b.Property<DateOnly>("FirstDue")
+                        .HasColumnType("TEXT")
+                        .HasColumnName("first_due");
+
+                    b.Property<Guid?>("HoldingId")
+                        .HasColumnType("TEXT")
+                        .HasColumnName("holding_id");
+
+                    b.Property<string>("Link")
+                        .HasColumnType("TEXT")
+                        .HasColumnName("link");
+
+                    b.Property<string>("Name")
+                        .IsRequired()
+                        .HasColumnType("TEXT")
+                        .HasColumnName("name");
+
+                    b.Property<string>("Notes")
+                        .HasColumnType("TEXT")
+                        .HasColumnName("notes");
+
+                    b.Property<int>("RemindDays")
+                        .HasColumnType("INTEGER")
+                        .HasColumnName("remind_days");
+
+                    b.PrimitiveCollection<string>("Tags")
+                        .IsRequired()
+                        .HasColumnType("TEXT")
+                        .HasColumnName("tags");
+
+                    b.Property<Guid?>("ToAccountId")
+                        .HasColumnType("TEXT")
+                        .HasColumnName("to_account_id");
+
+                    b.Property<string>("Type")
+                        .IsRequired()
+                        .HasColumnType("TEXT")
+                        .HasColumnName("type");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("AccountId");
+
+                    b.HasIndex("CategoryId");
+
+                    b.HasIndex("HoldingId");
+
+                    b.HasIndex("ToAccountId");
+
+                    b.ToTable("recurring", null, t =>
+                        {
+                            t.HasCheckConstraint("ck_recurring_amount", "amount_paise IS NULL OR amount_paise >= 0");
+
+                            t.HasCheckConstraint("ck_recurring_every_months", "every_months IS NULL OR every_months IN (1, 2, 3, 6, 12)");
+
+                            t.HasCheckConstraint("ck_recurring_invest", "type <> 'invest' OR holding_id IS NOT NULL");
+
+                            t.HasCheckConstraint("ck_recurring_remind_days", "remind_days BETWEEN 0 AND 30");
+
+                            t.HasCheckConstraint("ck_recurring_transfer", "type <> 'transfer' OR (to_account_id IS NOT NULL AND to_account_id <> account_id)");
+
+                            t.HasCheckConstraint("ck_recurring_type", "type IN ('expense', 'income', 'transfer', 'invest')");
+                        });
+                });
+
+            modelBuilder.Entity("Hearth.Api.Data.Transaction", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("TEXT")
+                        .HasColumnName("id");
+
+                    b.Property<Guid>("AccountId")
+                        .HasColumnType("TEXT")
+                        .HasColumnName("account_id");
+
+                    b.Property<long>("AmountPaise")
+                        .HasColumnType("INTEGER")
+                        .HasColumnName("amount_paise");
+
+                    b.Property<Guid?>("CategoryId")
+                        .HasColumnType("TEXT")
+                        .HasColumnName("category_id");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("TEXT")
+                        .HasColumnName("created_at");
+
+                    b.Property<DateOnly>("Date")
+                        .HasColumnType("TEXT")
+                        .HasColumnName("date");
+
+                    b.Property<DateOnly?>("DueDate")
+                        .HasColumnType("TEXT")
+                        .HasColumnName("due_date");
+
+                    b.Property<Guid?>("HoldingId")
+                        .HasColumnType("TEXT")
+                        .HasColumnName("holding_id");
+
+                    b.Property<string>("Note")
+                        .HasColumnType("TEXT")
+                        .HasColumnName("note");
+
+                    b.Property<string>("Payee")
+                        .HasColumnType("TEXT")
+                        .HasColumnName("payee");
+
+                    b.Property<Guid?>("RecurringId")
+                        .HasColumnType("TEXT")
+                        .HasColumnName("recurring_id");
+
+                    b.Property<string>("Status")
+                        .IsRequired()
+                        .HasColumnType("TEXT")
+                        .HasColumnName("status");
+
+                    b.PrimitiveCollection<string>("Tags")
+                        .IsRequired()
+                        .HasColumnType("TEXT")
+                        .HasColumnName("tags");
+
+                    b.Property<Guid?>("ToAccountId")
+                        .HasColumnType("TEXT")
+                        .HasColumnName("to_account_id");
+
+                    b.Property<string>("Type")
+                        .IsRequired()
+                        .HasColumnType("TEXT")
+                        .HasColumnName("type");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("AccountId");
+
+                    b.HasIndex("CategoryId");
+
+                    b.HasIndex("Date");
+
+                    b.HasIndex("HoldingId");
+
+                    b.HasIndex("ToAccountId");
+
+                    b.HasIndex("RecurringId", "DueDate")
+                        .IsUnique();
+
+                    b.ToTable("transactions", null, t =>
+                        {
+                            t.HasCheckConstraint("ck_transactions_amount", "type = 'adjustment' OR amount_paise >= 0");
+
+                            t.HasCheckConstraint("ck_transactions_holding", "type NOT IN ('invest', 'redeem') OR holding_id IS NOT NULL");
+
+                            t.HasCheckConstraint("ck_transactions_status", "status IN ('confirmed', 'unconfirmed', 'skipped')");
+
+                            t.HasCheckConstraint("ck_transactions_transfer", "type <> 'transfer' OR (to_account_id IS NOT NULL AND to_account_id <> account_id)");
+
+                            t.HasCheckConstraint("ck_transactions_type", "type IN ('expense', 'income', 'transfer', 'invest', 'redeem', 'adjustment')");
+                        });
+                });
+
             modelBuilder.Entity("Hearth.Api.Data.ActivityLog", b =>
                 {
                     b.HasOne("Hearth.Api.Data.Activity", null)
                         .WithMany()
                         .HasForeignKey("ActivityId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("Hearth.Api.Data.Category", b =>
+                {
+                    b.HasOne("Hearth.Api.Data.Category", null)
+                        .WithMany()
+                        .HasForeignKey("ParentId")
+                        .OnDelete(DeleteBehavior.Restrict);
+                });
+
+            modelBuilder.Entity("Hearth.Api.Data.HoldingValue", b =>
+                {
+                    b.HasOne("Hearth.Api.Data.Holding", null)
+                        .WithMany()
+                        .HasForeignKey("HoldingId")
                         .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired();
                 });
@@ -305,6 +777,59 @@ namespace Hearth.Api.Data.Migrations.Sqlite
                         .WithMany()
                         .HasForeignKey("MainRecipeId")
                         .OnDelete(DeleteBehavior.SetNull);
+                });
+
+            modelBuilder.Entity("Hearth.Api.Data.Recurring", b =>
+                {
+                    b.HasOne("Hearth.Api.Data.Account", null)
+                        .WithMany()
+                        .HasForeignKey("AccountId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("Hearth.Api.Data.Category", null)
+                        .WithMany()
+                        .HasForeignKey("CategoryId")
+                        .OnDelete(DeleteBehavior.Restrict);
+
+                    b.HasOne("Hearth.Api.Data.Holding", null)
+                        .WithMany()
+                        .HasForeignKey("HoldingId")
+                        .OnDelete(DeleteBehavior.Restrict);
+
+                    b.HasOne("Hearth.Api.Data.Account", null)
+                        .WithMany()
+                        .HasForeignKey("ToAccountId")
+                        .OnDelete(DeleteBehavior.Restrict);
+                });
+
+            modelBuilder.Entity("Hearth.Api.Data.Transaction", b =>
+                {
+                    b.HasOne("Hearth.Api.Data.Account", null)
+                        .WithMany()
+                        .HasForeignKey("AccountId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("Hearth.Api.Data.Category", null)
+                        .WithMany()
+                        .HasForeignKey("CategoryId")
+                        .OnDelete(DeleteBehavior.Restrict);
+
+                    b.HasOne("Hearth.Api.Data.Holding", null)
+                        .WithMany()
+                        .HasForeignKey("HoldingId")
+                        .OnDelete(DeleteBehavior.Restrict);
+
+                    b.HasOne("Hearth.Api.Data.Recurring", null)
+                        .WithMany()
+                        .HasForeignKey("RecurringId")
+                        .OnDelete(DeleteBehavior.SetNull);
+
+                    b.HasOne("Hearth.Api.Data.Account", null)
+                        .WithMany()
+                        .HasForeignKey("ToAccountId")
+                        .OnDelete(DeleteBehavior.Restrict);
                 });
 #pragma warning restore 612, 618
         }

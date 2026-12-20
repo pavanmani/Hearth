@@ -152,6 +152,27 @@ crontab -l
 
 Backups on the server's own disk don't survive that disk dying. Copy `~/hearth/backups` somewhere else now and then, e.g. from your laptop: `scp -r you@your-server:hearth/backups ./hearth-backups`.
 
+## 12. Nightly money reminder (push)
+
+Hearth can send your phone a notification every night (21:30 by default) to settle the day's money. It needs a key pair, made once:
+
+```bash
+cd ~/hearth
+docker compose run --rm hearth generate-vapid-keys
+```
+
+It prints two lines, `HEARTH_VAPID_PUBLIC=…` and `HEARTH_VAPID_PRIVATE=…`. Paste both into `.env`, and set `HEARTH_VAPID_SUBJECT=mailto:` followed by an email address of yours (push services use it only to contact the sender). Then restart:
+
+```bash
+deploy/deploy.sh
+```
+
+On your phone, open Hearth (installed to the home screen) → Settings → **Money reminder** → **Get it on this phone**, allow notifications, then **Send a test**.
+
+- The private key is a secret: keep `.env` out of git (it already is) and don't paste it anywhere else. If you make new keys, every phone has to tap **Get it on this phone** again.
+- The server sends the notification through Google's push service, so it needs outbound internet. The content is encrypted end to end; only your phone can read it. Hearth itself stays reachable only over Tailscale.
+- The notification shows the day's spending total. To hide it on the lock screen, use Android's lock screen notification settings.
+
 ## Updating later
 
 ```bash

@@ -1,18 +1,19 @@
 # Hearth: handoff
 
-Notes for picking up the work in a new session. Last updated 20 December 2026.
+Notes for picking up the work in a new session. Last updated 20 December 2026 (live on the user's server; the Money module is built and tested locally, not yet deployed).
 
 ## What Hearth is
 
-A personal, phone-first planner (PWA) for one user. The long-term idea is one place to run the day: meals, habits, reminders, later **payments** and a **connected calendar**. v1 has three sections plus a home screen:
+A personal, phone-first planner (PWA) for one user. The long-term idea is one place to run the day: meals, habits, reminders, **money** (spending, bills, accounts, cards, loans, investments) and later a **connected calendar**. It has four sections plus a home screen:
 
 | Screen | What it does |
 | --- | --- |
 | **Today** (`/`) | Today's lunch with its egg-day switch, today's habits to tick off, and overdue/today/next-7-day reminders. This is how in-app reminders reach the user. |
 | **Meals** (`/meals`, `/meals/day/:date`, `/recipes`) | Weekly lunch plan, one main dish plus optional sides. Includes the suggestion engine and a recipe library with 43 starter dishes. |
 | **Tracker** (`/tracker`) | Habits, either tick-off (Gym, Mon–Sat) or timed (Study, 60 min/day), with streaks and a 7-day grid. You can log past days. |
+| **Money** (`/money/*`) | Overview (net worth, accounts, cards, attention list, month spend by category or tag, 6-month trend), Activity (entries with filters), Bills (recurring bills, income, SIPs, EMIs; pay, skip, confirm, undo), Accounts (bank, cash, wallet, card, loan; reconcile; card statement), Invest (holdings with hand-updated values), Categories. A floating + adds an entry. Needs the API: demo mode shows a notice. |
 | **Notes** (`/notes`) | Quick notes and dated reminders (optional time), pinning, done state, and an **Add to Google Calendar** link. |
-| **Settings** (`/settings`) | Lunch protein goal (25 g), no-repeat window (10 days), default egg weekdays. |
+| **Settings** (`/settings`) | Lunch protein goal (25 g), no-repeat window (10 days), default egg weekdays, and the nightly money reminder (on/off, time, enable on this phone, test). |
 
 ## Decisions the user made (keep these)
 
@@ -45,12 +46,15 @@ frontend/src/
     queries.ts           useRows / useWrite (optimistic writes), useProfile, useBootstrap (first-run seeding)
     dates.ts             local 'yyyy-MM-dd' date helpers
     errors.ts            reportError -> red banner in AppShell
+    push.ts              Web Push subscribe/unsubscribe on this device, push status, test
   data/                  starterRecipes.ts (43 dishes), starterActivities.ts (Gym, Study)
-  components/            AppShell (bootstrap, bottom nav), ui.tsx (Button, Panel, Segmented…), EggDayToggle
+  components/            AppShell (bootstrap, bottom nav), Toast.tsx (toast with Undo), ui.tsx (Button, Panel, Segmented…), EggDayToggle
   features/
     meals/               suggest.ts (pure suggestion rules), useMeals.ts, MealsPage, DayPage, RecipesPage, RecipeForm, ProteinMeter
     tracker/             streaks.ts (pure), useTracker.ts, ActivityRow (+ week grid), TrackerPage, ActivityForm
     notes/               group.ts (pure grouping), gcal.ts (calendar link), NoteRow, NotesPage, NoteForm
+    money/               thin client for /api/money: api.ts (fetchers + useMoneyQuery/useMoneyWrite), types.ts,
+                         format.ts (rupee display/parse only), parts.tsx (MoneyNav, Sheet, inputs), one file per screen
     today/TodayPage.tsx
     settings/SettingsPage.tsx
 backend/
@@ -63,7 +67,15 @@ backend/
     Api/RowPatcher.cs    applies only the JSON fields sent (PATCH and upsert)
     Api/Json.cs          snake_case wire format, "HH:mm" times
     Auth/TailscaleAuth.cs     Tailscale-User-Login header check
-  Hearth.Api.Tests/      integration tests (each class gets its own SQLite file)
+    Money/               the money rules as pure static classes (Schedule, Ledger, Reports, Autopost, Validation,
+                         Rupees/CalendarLink), MoneyClock (IST "today"), MoneyService (loads rows, applies the rules,
+                         returns views), Contracts.cs (request/response records), MoneySeeder (starter categories)
+    Api/MoneyEndpoints.cs     /api/money/* domain routes
+    (OpenAPI)            spec at /api/openapi/v1.json, browsable reference (Scalar) at /api/docs/, both behind the login check
+    Push/                WebPush.cs (RFC 8291 encryption + VAPID, no library), PushSender.cs, PushEndpoints.cs,
+                         NightlyReminderService.cs (minute timer, sends once a night at the profile's time)
+  Hearth.Api.Tests/      integration tests (each class gets its own SQLite file); Money/ has unit tests for the
+                         pure rules plus API, push and RFC 8291 test-vector tests
 Dockerfile               multi-stage: Node builds the app, .NET SDK publishes the API, aspnet runtime runs both as non-root
 compose.yaml             hearth service (port on 127.0.0.1 only, volume hearth-data) + backup job (profile "backup")
 .env.example             HEARTH_TAILSCALE_LOGIN and optional port/backup settings; copy to .env (gitignored)
@@ -84,6 +96,8 @@ deploy/                  deploy.sh (build, start, health check, rollback), backu
   - adds at most two protein sides until the lunch reaches the protein goal; sides used within ±2 days are weighted ×0.25
   - `planDays` fills open days one after another, so picks within the same week don't repeat each other
 - **Streaks** (`streaks.ts`): rest days are skipped, an unfinished today doesn't break the streak, a timed habit counts as complete when minutes ≥ target, and days before the habit's `created_at` show as rest.
+- **Money is server-first** (see [docs/MONEY-PLAN.md](docs/MONEY-PLAN.md)): the money tables are not in the generic table routes. `/api/money/*` returns computed views (balances, statements, bill groups, reports), and the client only formats them. Amounts are integer paise. Card and loan balances are negative; forms and inputs use a positive "amount owed". Before every read, autopay items due today or earlier are posted as unconfirmed entries (idempotent on `recurring_id, due_date`). The nightly reminder runs the same autopost, then pushes the day's summary.
+- **Push:** `public/push-sw.js` is pulled into the generated service worker with `workbox.importScripts`. It shows the notification and opens `/money` on tap. VAPID keys come from `.env` (`HEARTH_VAPID_*`); without them the Settings section says push isn't set up.
 - **Demo mode** keeps data in localStorage under the `planner:<table>` keys. The prefix is deliberately not the brand name, so a rename keeps the data.
 
 ## Status
@@ -94,24 +108,29 @@ deploy/                  deploy.sh (build, start, health check, rollback), backu
 - End to end with the built app served by the API in a browser: starter data seeded once, egg-day switch, suggest a dish, +15 study minutes twice (one row at 30), a timed reminder (`18:30` round-trips), a settings PATCH. No console errors.
 - A self-contained `dotnet publish` run in Production mode: health OK, 401 without or with a wrong Tailscale login, 200 for the allowed one, and the app shell is served.
 - Earlier (v1): every screen clicked through at 375×812 in demo mode.
-- Code is on GitHub at `pavanmani/Hearth`, branch `master` (remote `origin`).
+- Docker images tested on the dev machine with the same settings as `compose.yaml`: port on 127.0.0.1 only (unreachable via the LAN IP), runs as uid 1654, 401/200 auth, data survives a restart, the backup job and the README restore steps work.
+- **Running in production (20 Dec 2026):** the user set it up on their Ubuntu server with Docker following `deploy/SERVER-SETUP.md`, and reports it working.
+- Code is on GitHub at `pavanmani/Hearth`, branch `master` (remote `origin`). The branch has rules (pull requests, locked) that the user's account bypasses on push; ask before pushing straight to `master`.
+
+**Money module (built 20 Dec 2026, not yet deployed or committed)**
+- `backend: dotnet test`: 70 tests pass (the 19 earlier ones, plus unit tests for schedule, ledger, reports, autopost and validation, Money API tests, push tests, and the RFC 8291 test vector).
+- `frontend: npm test`: 24 pass. `npm run build` passes, and `dist/sw.js` imports `push-sw.js`.
+- Manual pass at 375×812 against a local API: accounts with opening balances, a card spend, the card bill paid at its statement amount, salary autopost then confirm, pay then undo, a varying bill, loan and bank reconcile (loan interest goes to Fees › Loan interest), category drill-down and tags, the holding page, Today's Money block, Settings. No console errors.
+- **Still to do:** generate the VAPID keys on the server (`deploy/SERVER-SETUP.md` step 12), deploy, then on the Android phone: install, enable, send a test, set the time a few minutes ahead and check it arrives once and opens Money, restart the container and check it doesn't send again.
 
 **Not done or not verified**
-- Docker images built and tested on the dev machine with plain `docker run` using the same settings as `compose.yaml`: port published on 127.0.0.1 only (unreachable via the LAN IP), runs as uid 1654, 401/200 auth, data survives a restart, the backup job writes a checked `.db.gz` owned by the host user and leaves the database files owned by the app, and the README restore steps bring back the backed-up data.
-- **Not yet installed on the server.** `compose.yaml` itself and `deploy/deploy.sh` haven't run anywhere: the dev machine has no Compose plugin. The first real run is the server setup.
-- **To confirm on the server:** that `tailscale serve` replaces a `Tailscale-User-Login` header sent by the client. Test from another tailnet device: `curl -H 'Tailscale-User-Login: someone@else' https://<server>.ts.net/api/recipes` must still answer as the device's real user (or 401 for a non-allowed one).
-- Not installed on a phone yet. No push notifications.
+- **Ask the user whether these setup checks were done** (steps 9 and 11 of `deploy/SERVER-SETUP.md`): the LAN-IP request failing, the fake `Tailscale-User-Login` header not getting through `tailscale serve`, the nightly backup cron, and an off-server copy of `~/hearth/backups`.
 - The user mentioned an earlier chat about their meal preferences, but it wasn't in any Claude Code transcript (probably a claude.ai chat). If they paste it, update `frontend/src/data/starterRecipes.ts`.
 
 ## Next steps (in order)
 
-1. **Install on the Ubuntu server:** follow [deploy/SERVER-SETUP.md](deploy/SERVER-SETUP.md) step by step (it includes the header check above, phone install, and the nightly backup cron). Set up an off-machine copy of `~/hearth/backups`.
-2. **Features the user has asked about, roughly in priority order:**
-   - **Payments tracker:** bills and payments due, paid/unpaid, recurring. A new entity + `TableSpec` + migration in the backend, a type in `lib/types.ts`, a `features/payments/` folder, a bottom-nav tab and a "due soon" block on Today.
+1. **Ship the Money module:** commit, deploy with VAPID keys, and do the phone check above. The plan and the ways the build differs from it are in [docs/MONEY-PLAN.md](docs/MONEY-PLAN.md). **Wishlist and savings goals** are Phase 2 (sketched at the end of that plan), after Money ships.
+2. **Other features the user has asked about, roughly in priority order:**
    - **Calendar connection:** two-way Google Calendar sync. The .NET backend can do the Google OAuth flow and hold the tokens server-side.
    - Instagram recipe import (for now the reel link can be pasted into the recipe's link field).
-   - Push notifications, breakfast/dinner slots (the `slot` column exists; widen its CHECK constraint), a native wrapper.
-3. **If moving to PostgreSQL:** add `Npgsql.EntityFrameworkCore.PostgreSQL`, a `"Postgres"` case in `Program.cs`, and a separate migrations set (EF migrations are provider-specific); copy the data over once.
+   - Push for note reminders (the push plumbing exists now), breakfast/dinner slots (the `slot` column exists; widen its CHECK constraint), a native wrapper.
+3. **Move Meals, Tracker and Notes logic to the API** (`suggest.ts`, `streaks.ts`, `group.ts` → C# with domain endpoints), following the Money module's server-first pattern, before any native app work.
+4. **If moving to PostgreSQL:** add `Npgsql.EntityFrameworkCore.PostgreSQL`, a `"Postgres"` case in `Program.cs`, and a separate migrations set (EF migrations are provider-specific); copy the data over once.
 
 ## Working on Linux
 
@@ -133,11 +152,17 @@ npm test && npm run build
 - `.gitattributes` forces LF line endings, so files look the same on Windows and Linux.
 - `.claude/launch.json` defines `hearth-web` (Vite on 5173) and `hearth-api` (the API on 5080) for Claude's browser preview.
 
+## Shipping a change to the server
+
+1. Commit and push (ask the user first).
+2. The user runs on the server: `cd ~/hearth && docker compose run --rm backup && git pull && deploy/deploy.sh`. EF migrations apply when the container starts.
+3. If it misbehaves: `deploy/deploy.sh rollback` (the image only; a migration that already ran stays, so restore the backup too if the schema changed: README → Backups).
+
 ## Conventions
 
 - Mobile first: build at 375 px wide and keep tap targets at least 44 px.
 - Visual style: banana-leaf green `leaf #1f4d3a`, turmeric `#e8a317`, yolk tint `#fbefc9` for egg days, chili red `#b23f28` for overdue/errors, background `paper #f2f4ef`. Tokens are in `src/index.css` (`@theme`). Dish names and page titles use Young Serif. Lists use grouped white panels (`Panel`) with hairline rows. The egg-day switch is the one bold element.
 - UI copy: plain, sentence case, buttons that say exactly what they do.
-- Keep rule logic in pure, tested modules (`suggest.ts`, `streaks.ts`, `group.ts`, `gcal.ts`) and add tests there.
+- **Server-first (user's rule since 20 Dec 2026):** new features keep their logic in the .NET API as pure, unit-tested C# classes behind domain endpoints, because Hearth may become a native Android/iOS app. The web app displays and collects data; only display helpers (formatting, input parsing) live in TypeScript. Older modules still keep rules in pure, tested TS modules (`suggest.ts`, `streaks.ts`, `group.ts`, `gcal.ts`) until they move.
 - New tables: an entity in `Data/Entities.cs`, a `DbSet` and its keys/constraints in `HearthDb`, a `TableSpec` in `TableEndpoints.MapTables`, an EF migration and API tests; then a type in `lib/types.ts` and an entry in `Tables` and `db`.
 - Keep the EF model provider-neutral: no raw SQL beyond portable CHECK constraints, app-generated ids, no SQLite-only functions.

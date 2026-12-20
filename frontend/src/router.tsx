@@ -10,6 +10,14 @@ import { ActivityForm } from './features/tracker/ActivityForm'
 import { NotesPage } from './features/notes/NotesPage'
 import { NoteForm } from './features/notes/NoteForm'
 import { SettingsPage } from './features/settings/SettingsPage'
+import { OverviewPage } from './features/money/OverviewPage'
+import { ActivityPage } from './features/money/ActivityPage'
+import { EntryPage } from './features/money/EntryEditor'
+import { BillsPage } from './features/money/BillsPage'
+import { RecurringForm } from './features/money/RecurringForm'
+import { AccountForm, AccountPage, AccountsPage } from './features/money/AccountsPage'
+import { HoldingForm, HoldingPage, InvestPage } from './features/money/InvestPage'
+import { CategoriesPage } from './features/money/CategoriesPage'
 
 export const router = createBrowserRouter([
   {
@@ -24,6 +32,20 @@ export const router = createBrowserRouter([
       { path: '/tracker/:id', element: <ActivityForm /> },
       { path: '/notes', element: <NotesPage /> },
       { path: '/notes/:id', element: <NoteForm /> },
+      { path: '/money', element: <OverviewPage /> },
+      { path: '/money/activity', element: <ActivityPage /> },
+      { path: '/money/tx/:id', element: <EntryPage /> },
+      { path: '/money/bills', element: <BillsPage /> },
+      { path: '/money/recurring/:id', element: <RecurringForm /> },
+      { path: '/money/accounts', element: <AccountsPage /> },
+      { path: '/money/accounts/new', element: <AccountForm /> },
+      { path: '/money/accounts/:id', element: <AccountPage /> },
+      { path: '/money/accounts/:id/edit', element: <AccountForm /> },
+      { path: '/money/invest', element: <InvestPage /> },
+      { path: '/money/invest/new', element: <HoldingForm /> },
+      { path: '/money/invest/:id', element: <HoldingPage /> },
+      { path: '/money/invest/:id/edit', element: <HoldingForm /> },
+      { path: '/money/categories', element: <CategoriesPage /> },
       { path: '/settings', element: <SettingsPage /> },
     ],
   },

@@ -115,6 +115,7 @@ backend/
   Hearth.Api.Tests/        API integration tests
 Dockerfile, compose.yaml   the app image and how it runs
 deploy/                    deploy script, backup job, server setup guide
+docs/                      plans for upcoming features
 ```
 
 ## Ideas for later

@@ -1,9 +1,10 @@
 import { useEffect, useState } from 'react'
 import { NavLink, Outlet } from 'react-router'
-import { CookingPot, ListChecks, NotebookPen, Sun, X } from 'lucide-react'
+import { CookingPot, ListChecks, NotebookPen, Sun, Wallet, X } from 'lucide-react'
 import { useBootstrap } from '../lib/queries'
 import { onError } from '../lib/errors'
 import { cx } from './ui'
+import { Toaster } from './Toast'
 
 export function AppShell() {
   const { ready, error } = useBootstrap()
@@ -11,6 +12,7 @@ export function AppShell() {
     <div className="mx-auto min-h-dvh max-w-md pb-28">
       <ErrorBanner />
       {ready ? <Outlet /> : error ? <p className="p-6 text-chili">Couldn't load your data: {error.message}</p> : <Loading />}
+      <Toaster />
       <BottomNav />
     </div>
   )
@@ -24,6 +26,7 @@ const TABS = [
   { to: '/', label: 'Today', icon: Sun },
   { to: '/meals', label: 'Meals', icon: CookingPot },
   { to: '/tracker', label: 'Tracker', icon: ListChecks },
+  { to: '/money', label: 'Money', icon: Wallet },
   { to: '/notes', label: 'Notes', icon: NotebookPen },
 ]
 
@@ -42,7 +45,7 @@ function BottomNav() {
             >
               {({ isActive }) => (
                 <>
-                  <span className={cx('grid h-7 w-14 place-items-center rounded-full transition-colors', isActive && 'bg-leaf-soft')}>
+                  <span className={cx('grid h-7 w-12 place-items-center rounded-full transition-colors', isActive && 'bg-leaf-soft')}>
                     <Icon size={20} strokeWidth={isActive ? 2.4 : 2} />
                   </span>
                   {label}
