@@ -6,50 +6,99 @@ Hearth is a phone-first home for running your day. It has three parts so far:
 - **Tracker**: habits you tick off (Gym) or log in minutes (Study, 60 min goal), with streaks and a 7-day view.
 - **Notes**: notes and dated reminders. Reminders show on the Today screen, and **Add to Google Calendar** pre-fills an event so your phone alerts you.
 
-Built with React, TypeScript, Vite, Tailwind and Supabase. It installs to your home screen as a PWA.
+Built with React, TypeScript, Vite and Tailwind, on an ASP.NET Core API with SQLite. It runs on your own server, reachable only over your Tailscale network, and installs to your phone's home screen as a PWA.
 
 ## Renaming the app
 
-The name lives in one place: [src/config/brand.ts](src/config/brand.ts). Change `name`, `shortName` and `description` there, then rebuild. The home-screen name, browser tab and sign-in screen all follow it, and your data is unaffected. On a phone where the app is already installed, the home-screen name updates after the app refreshes (or remove and re-add it).
+The name lives in one place: [frontend/src/config/brand.ts](frontend/src/config/brand.ts). Change `name`, `shortName` and `description` there, then rebuild. The home-screen name and browser tab follow it, and your data is unaffected. On a phone where the app is already installed, the home-screen name updates after the app refreshes (or remove and re-add it).
 
 ## Run it locally
 
-```powershell
+You need Node 24 (see [frontend/.nvmrc](frontend/.nvmrc)) and the [.NET 10 SDK](https://dotnet.microsoft.com/download).
+
+```bash
+# Terminal 1: the API on http://127.0.0.1:5080 (creates hearth.db in backend/Hearth.Api)
+cd backend
+dotnet run --project Hearth.Api
+
+# Terminal 2: the app on http://localhost:5173 (calls to /api go to the API)
+cd frontend
 npm install
 npm run dev
 ```
 
-Open http://localhost:5173. Without Supabase keys the app runs in **demo mode**: no login, and data stays in that browser only.
+There's no login: in development the API is open to anything on your machine.
 
-```powershell
-npm test
+**Demo mode** needs no API. Data stays in that browser only:
+
+```bash
+cd frontend
+VITE_DEMO=true npm run dev
 ```
 
-## 1. Connect Supabase (free) so your data syncs
+Tests:
 
-1. Create a project at https://supabase.com/dashboard (any name and region; save the database password somewhere safe).
-2. In the project, open **SQL Editor → New query**, paste all of [supabase/migrations/0001_init.sql](supabase/migrations/0001_init.sql) and click **Run**. This creates the tables and the rules that keep every row private to your account.
-3. **Authentication → Sign In / Providers → Email**: turn off **Confirm email** if you'd rather skip the confirmation link (it's only you using it). Leaving it on also works; you'll just confirm once.
-4. **Project Settings → API**: copy the **Project URL** and the **anon public** key.
-5. Copy `.env.example` to `.env.local` and paste them in:
+```bash
+cd frontend && npm test        # suggestion, streak, notes and calendar rules
+cd backend && dotnet test      # every API route against a real SQLite database
+```
 
+## Put it on your server
+
+Hearth runs on an Ubuntu machine as one process: the API also serves the built app. [Tailscale](https://tailscale.com) gives it an HTTPS address that only your own devices can reach.
+
+```
+phone / laptop (your tailnet)
+   │  https://<server>.<tailnet>.ts.net
+   ▼
+tailscale serve   (HTTPS; tells Hearth which Tailscale user is calling)
+   │  http://127.0.0.1:5080
+   ▼
+Hearth.Api  ─ /api/*  data
+            ─ /*      the app
+            └ SQLite  /var/lib/hearth/hearth.db
+```
+
+**Once, on the server:**
+
+1. Install [Tailscale](https://tailscale.com/download/linux) and log in. In the Tailscale admin console, turn on **DNS → MagicDNS** and **HTTPS Certificates**.
+2. Install Node 24 and the .NET 10 SDK, then clone this repository.
+3. Find your Tailscale login with `tailscale whois $(tailscale ip -4)` (it looks like `you@github` or `you@gmail.com`), then run:
+
+   ```bash
+   sudo deploy/setup-server.sh you@github
    ```
-   VITE_SUPABASE_URL=https://xxxx.supabase.co
-   VITE_SUPABASE_ANON_KEY=eyJ...
-   ```
 
-6. Restart `npm run dev`. You'll see a sign-in screen. Choose **Create account**, and the starter recipes and habits load on first sign-in.
+   This creates a `hearth` system user, the data and backup folders, the systemd service, a nightly backup timer and the `tailscale serve` HTTPS proxy. Only the login you give can use the API.
 
-The anon key is designed to be public; Row Level Security is what protects your data. Never put the `service_role` key in this app.
+**Every time you want to ship a change:**
 
-## 2. Put it on your phone (Vercel, free)
+```bash
+git pull
+deploy/deploy.sh
+```
 
-1. Push this folder to a GitHub repository.
-2. At https://vercel.com/new, import the repository. The framework is detected as Vite.
-3. Under **Environment Variables**, add `VITE_SUPABASE_URL` and `VITE_SUPABASE_ANON_KEY` with the same values, then **Deploy**.
-4. On your phone, open the Vercel URL and sign in:
-   - **Android (Chrome):** menu ⋮ → **Add to Home screen** / **Install app**.
-   - **iPhone (Safari):** Share → **Add to Home Screen**.
+It builds the app and API, installs them to `/opt/hearth`, restarts the service and prints the address.
+
+**On your phone** (with the Tailscale app connected), open that `https://….ts.net` address:
+
+- **Android (Chrome):** menu ⋮ → **Add to Home screen** / **Install app**.
+- **iPhone (Safari):** Share → **Add to Home Screen**.
+
+### Security
+
+- Kestrel listens on `127.0.0.1` only, so nothing on your LAN or the internet can reach it. Requests can only arrive through `tailscale serve`.
+- The API accepts only requests whose `Tailscale-User-Login` (added by `tailscale serve`) is in `Auth:AllowedLogins`. Others get 401. The app's static files load without it, but they hold no data.
+- Never run `tailscale funnel` for this port: that would publish it to the internet.
+- Your phone's lock screen is the remaining guard: anyone holding your unlocked phone is on your tailnet.
+
+### Backups
+
+Every night at 03:30, `hearth-backup.timer` writes a checked, compressed copy to `/var/backups/hearth`, keeping the newest 14. Copy that folder to another machine or disk as well: a backup on the same drive is lost with it.
+
+- Back up now: `sudo systemctl start hearth-backup`
+- Restore: `sudo systemctl stop hearth`, then `gunzip -c /var/backups/hearth/hearth-….db.gz | sudo -u hearth tee /var/lib/hearth/hearth.db >/dev/null`, delete any `hearth.db-wal` and `hearth.db-shm` next to it, and `sudo systemctl start hearth`.
+- Logs: `journalctl -u hearth -f`
 
 ## Reminders
 
@@ -61,14 +110,17 @@ The app doesn't send push notifications yet. Two things cover it for now:
 ## Project layout
 
 ```
-src/
-  features/meals/     lunch week, day editor, recipes, suggest.ts (suggestion rules)
-  features/tracker/   habits, streaks.ts
-  features/notes/     notes and reminders, gcal.ts (calendar link)
-  features/today/     home screen
-  lib/db.ts           storage: Supabase, or the browser in demo mode
-  data/               starter recipes and habits
-supabase/migrations/  database schema
+frontend/                  React PWA
+  src/features/meals/      lunch week, day editor, recipes, suggest.ts (suggestion rules)
+  src/features/tracker/    habits, streaks.ts
+  src/features/notes/      notes and reminders, gcal.ts (calendar link)
+  src/features/today/      home screen
+  src/lib/db.ts            storage: the Hearth API, or the browser in demo mode
+  src/data/                starter recipes and habits
+backend/
+  Hearth.Api/              ASP.NET Core API + EF Core (SQLite); serves the built app in production
+  Hearth.Api.Tests/        API integration tests
+deploy/                    systemd units, setup, deploy and backup scripts
 ```
 
 ## Ideas for later

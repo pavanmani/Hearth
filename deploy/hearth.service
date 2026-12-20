@@ -1,0 +1,32 @@
+[Unit]
+Description=Hearth (meals, habits and notes)
+After=network.target
+
+[Service]
+Type=exec
+User=hearth
+Group=hearth
+WorkingDirectory=/opt/hearth
+ExecStart=/opt/hearth/Hearth.Api
+Environment=ASPNETCORE_ENVIRONMENT=Production
+Environment=DOTNET_CLI_TELEMETRY_OPTOUT=1
+Environment="ConnectionStrings__Hearth=Data Source=/var/lib/hearth/hearth.db"
+# Auth__AllowedLogins__0=you@github (your Tailscale login) lives here, set by setup-server.sh.
+EnvironmentFile=/etc/hearth/hearth.env
+# Creates /var/lib/hearth owned by the hearth user.
+StateDirectory=hearth
+Restart=on-failure
+RestartSec=5
+
+# Hardening: the app only needs to read /opt/hearth and write /var/lib/hearth.
+NoNewPrivileges=true
+ProtectSystem=strict
+ProtectHome=true
+PrivateTmp=true
+PrivateDevices=true
+ProtectKernelTunables=true
+ProtectControlGroups=true
+RestrictSUIDSGID=true
+
+[Install]
+WantedBy=multi-user.target

@@ -1,0 +1,4 @@
+<Solution>
+  <Project Path="Hearth.Api.Tests/Hearth.Api.Tests.csproj" />
+  <Project Path="Hearth.Api/Hearth.Api.csproj" />
+</Solution>

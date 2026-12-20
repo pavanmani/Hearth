@@ -1,6 +1,7 @@
 {
   "version": "0.0.1",
   "configurations": [
-    { "name": "planner", "runtimeExecutable": "npm", "runtimeArgs": ["run", "dev", "--", "--port", "5173", "--strictPort"], "port": 5173 }
+    { "name": "hearth-web", "runtimeExecutable": "npm", "runtimeArgs": ["--prefix", "frontend", "run", "dev", "--", "--port", "5173", "--strictPort"], "port": 5173 },
+    { "name": "hearth-api", "runtimeExecutable": "dotnet", "runtimeArgs": ["run", "--project", "backend/Hearth.Api"], "port": 5080 }
   ]
 }

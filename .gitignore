@@ -1,5 +1,18 @@
+# Frontend
 node_modules
 dist
 dev-dist
 .env.local
 *.tsbuildinfo
+
+# Backend
+bin/
+obj/
+backend/Hearth.Api/wwwroot/
+*.db
+*.db-shm
+*.db-wal
+
+# Deploy output and tool scratch
+build/
+.playwright-mcp/

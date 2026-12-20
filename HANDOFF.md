@@ -1,6 +1,6 @@
 # Hearth: handoff
 
-Notes for picking up the work in a new session (next one is on Linux). Last updated 13 December 2026.
+Notes for picking up the work in a new session. Last updated 20 December 2026.
 
 ## What Hearth is
 
@@ -12,7 +12,7 @@ A personal, phone-first planner (PWA) for one user. The long-term idea is one pl
 | **Meals** (`/meals`, `/meals/day/:date`, `/recipes`) | Weekly lunch plan, one main dish plus optional sides. Includes the suggestion engine and a recipe library with 43 starter dishes. |
 | **Tracker** (`/tracker`) | Habits, either tick-off (Gym, Mon–Sat) or timed (Study, 60 min/day), with streaks and a 7-day grid. You can log past days. |
 | **Notes** (`/notes`) | Quick notes and dated reminders (optional time), pinning, done state, and an **Add to Google Calendar** link. |
-| **Settings** (`/settings`) | Lunch protein goal (25 g), no-repeat window (10 days), default egg weekdays, sign out. |
+| **Settings** (`/settings`) | Lunch protein goal (25 g), no-repeat window (10 days), default egg weekdays. |
 
 ## Decisions the user made (keep these)
 
@@ -21,42 +21,57 @@ A personal, phone-first planner (PWA) for one user. The long-term idea is one pl
 - **Food taste:** likes almost everything **except bitter gourd (kakarakaya/karela). Never suggest or seed it.** Starter recipes lean Andhra/Telangana and South Indian.
 - **Tracker:** each habit is either a checkbox or a timed activity, the user's choice per habit.
 - **Reminders:** shown in the app (Today screen) plus a manual "Add to Google Calendar" link. The user doesn't check Google Calendar much, so its notifications do the alerting.
-- **Storage:** cloud sync via Supabase (email + password sign-in). Without keys the app runs in on-device **demo mode**.
+- **Hosting and storage (changed 20 Dec 2026):** self-hosted on the user's own Ubuntu server, reachable **only over Tailscale**. An ASP.NET Core API (.NET 10) with **EF Core and SQLite** stores the data and also serves the built app. EF was chosen so a later move to PostgreSQL (or another SQL server) is a provider swap, not a rewrite. Supabase and Vercel were dropped before they were ever used.
+- **No login screen:** single user, and Tailscale is the access layer. The API checks the `Tailscale-User-Login` header that `tailscale serve` adds against `Auth:AllowedLogins`. If the app is ever shared or exposed beyond the tailnet, add ASP.NET cookie auth or Identity instead.
+- **Demo mode stays:** `VITE_DEMO=true` keeps data in the browser with no API, handy for UI work.
+- **Repo layout:** `frontend/` (React) and `backend/` (.NET), plus `deploy/`.
 - **Platform:** web app first, installed to the phone home screen as a PWA. A native wrapper (Capacitor) maybe later.
 - **Name:** **Hearth**. The user may rename it, so the name lives only in `src/config/brand.ts`. Never hard-code the app name anywhere else.
 
 ## Stack
 
-React 19, TypeScript 7, Vite 8, Tailwind CSS 4 (`@tailwindcss/vite`), React Router 8 (`createBrowserRouter`), TanStack Query 5, date-fns 4, Supabase JS 2, `vite-plugin-pwa` 2 (icons generated from `public/favicon.svg`), Vitest 5, lucide-react icons. Fonts are bundled through Fontsource: Instrument Sans (UI) and Young Serif (dish names, headings). Built and tested with Node 24.
+**Frontend (`frontend/`):** React 19, TypeScript 7, Vite 8, Tailwind CSS 4 (`@tailwindcss/vite`), React Router 8 (`createBrowserRouter`), TanStack Query 5, date-fns 4, `vite-plugin-pwa` 2 (icons generated from `public/favicon.svg`), Vitest 5, lucide-react icons. Fonts are bundled through Fontsource: Instrument Sans (UI) and Young Serif (dish names, headings). Built and tested with Node 24.
+
+**Backend (`backend/`):** .NET 10, ASP.NET Core minimal API, EF Core 10 with the SQLite provider, xUnit with `WebApplicationFactory`. The `dotnet-ef` tool is pinned in `backend/dotnet-tools.json` (`dotnet tool restore`).
 
 ## Code map
 
 ```
-src/
+frontend/src/
   config/brand.ts        app name/description (the only place the name lives)
   lib/
     types.ts             row types for every table; CATEGORY_LABELS
-    db.ts                Table<T> interface: Supabase implementation + localStorage (demo) implementation
+    db.ts                Table<T> interface: API implementation + localStorage (demo) implementation; isDemo
     queries.ts           useRows / useWrite (optimistic writes), useProfile, useBootstrap (first-run seeding)
-    supabase.ts          client, or null when no env keys (isDemo)
     dates.ts             local 'yyyy-MM-dd' date helpers
     errors.ts            reportError -> red banner in AppShell
   data/                  starterRecipes.ts (43 dishes), starterActivities.ts (Gym, Study)
-  components/            AppShell (auth gate, bottom nav), ui.tsx (Button, Panel, Segmented…), EggDayToggle
+  components/            AppShell (bootstrap, bottom nav), ui.tsx (Button, Panel, Segmented…), EggDayToggle
   features/
     meals/               suggest.ts (pure suggestion rules), useMeals.ts, MealsPage, DayPage, RecipesPage, RecipeForm, ProteinMeter
     tracker/             streaks.ts (pure), useTracker.ts, ActivityRow (+ week grid), TrackerPage, ActivityForm
     notes/               group.ts (pure grouping), gcal.ts (calendar link), NoteRow, NotesPage, NoteForm
     today/TodayPage.tsx
     settings/SettingsPage.tsx
-    auth/                session.ts, LoginPage.tsx
-supabase/migrations/0001_init.sql   tables + Row Level Security
-vercel.json                         SPA rewrite for deep links
+backend/
+  Hearth.Api/
+    Program.cs           DB provider, JSON, auth mode, migrations at startup, static files + SPA fallback
+    Data/Entities.cs     one class per table, defaults matching what the app expects
+    Data/HearthDb.cs     DbContext: unique keys, foreign keys, CHECK constraints, snake_case columns
+    Data/Migrations/Sqlite/   EF migrations for SQLite
+    Api/TableEndpoints.cs     the generic REST routes and the per-table specs (range, upsert key, delete clean-up)
+    Api/RowPatcher.cs    applies only the JSON fields sent (PATCH and upsert)
+    Api/Json.cs          snake_case wire format, "HH:mm" times
+    Auth/TailscaleAuth.cs     Tailscale-User-Login header check
+  Hearth.Api.Tests/      integration tests (each class gets its own SQLite file)
+deploy/                  hearth.service, backup timer, setup-server.sh, deploy.sh, backup.sh
 ```
 
 ### How the main pieces work
 
-- **Data access:** every table has `id`, `user_id` (defaults to `auth.uid()`) and an RLS policy limiting rows to their owner. The client fetches whole tables; the dated tables (`meal_plans`, `day_settings`, `activity_logs`) load a window from −180 to +120 days. `useWrite` updates the TanStack cache first, then writes, then refetches. Upserts use natural keys: `day_settings(date)`, `meal_plans(date, slot)`, `activity_logs(activity_id, date)`.
+- **API:** one generic set of routes per table, matching `Table<T>` in `db.ts`: `GET /api/{table}?from=&to=` (date range, dated tables only), `POST` an array to insert (server sets `id` as a UUIDv7 and `created_at`), `PATCH /api/{table}/{id}` with only the changed fields, `DELETE /api/{table}/{id}` (idempotent), `PUT /api/{table}` to upsert on the table's unique key. JSON is snake_case so the frontend types match the wire. Bad input and constraint violations come back as 400 problem details, which `db.ts` turns into the red error banner.
+- **Database rules live in EF**, not in the frontend: unique keys, `activity_logs` cascade-deleted with their activity, `meal_plans.main_recipe_id` set to null when the recipe goes, and `side_recipe_ids` (a JSON list with no foreign key) cleaned up by the recipe delete route. Arrays are EF primitive collections: JSON text on SQLite, native arrays on PostgreSQL.
+- **Data access:** the client fetches whole tables; the dated tables (`meal_plans`, `day_settings`, `activity_logs`) load a window from −180 to +120 days. `useWrite` updates the TanStack cache first, then writes, then refetches. Upserts use natural keys: `day_settings(date)`, `meal_plans(date, slot)`, `activity_logs(activity_id, date)`.
 - **First run:** `useBootstrap` creates the `profiles` row and inserts starter recipes and habits only when those tables are empty.
 - **Suggestions** (`suggest.ts`):
   - honours the day's diet filter
@@ -70,43 +85,49 @@ vercel.json                         SPA rewrite for deep links
 
 ## Status
 
-**Done and verified**
-- `npm test`: 19 Vitest tests pass (suggestions, streaks, note grouping, calendar URL).
-- `npm run build`: passes, including the type check, and generates the PWA manifest, icons and service worker.
-- Clicked through every screen at a 375×812 phone size in demo mode: suggest a dish, egg toggle filtering (plus the warning when an egg dish sits on a veg day), "Suggest dishes for N open days" with no repeats, tick-off and timed habits with streaks, adding a reminder that then shows on Today, the Google Calendar link (timed, with a `ctz` time-zone parameter), and adding a recipe. No console errors.
+**Done and verified (20 Dec 2026)**
+- `frontend: npm test`: 19 Vitest tests pass. `npm run build` passes, including the type check and PWA generation.
+- `backend: dotnet test`: 19 integration tests pass. They cover every route, partial PATCH, rejected input (unknown/read-only fields, nulls, wrong types, CHECK constraints), upsert keys, date ranges, both delete behaviours, `HH:mm` times and the Tailscale auth check.
+- End to end with the built app served by the API in a browser: starter data seeded once, egg-day switch, suggest a dish, +15 study minutes twice (one row at 30), a timed reminder (`18:30` round-trips), a settings PATCH. No console errors.
+- A self-contained `dotnet publish` run in Production mode: health OK, 401 without or with a wrong Tailscale login, 200 for the allowed one, and the app shell is served.
+- Earlier (v1): every screen clicked through at 375×812 in demo mode.
 - Code is on GitHub at `pavanmani/Hearth`, branch `master` (the local remote is named `pavanmani`).
 
 **Not done or not verified**
-- **Supabase mode has never run against a real project.** That covers sign-in/sign-up, upserts with `onConflict` and the RLS isolation check (a second account must see none of the first account's rows). The user still has to create the project.
-- Not deployed to Vercel and not installed on a phone yet.
-- No push notifications.
-- The user mentioned an earlier chat about their meal preferences, but it wasn't in any Claude Code transcript (probably a claude.ai chat). If they paste it, update `src/data/starterRecipes.ts`.
+- **Not yet installed on the server.** `deploy/setup-server.sh` and `deploy/deploy.sh` were syntax-checked and the systemd units pass `systemd-analyze verify` (apart from the not-yet-installed binaries), but neither script has run on a real machine.
+- **To confirm on the server:** that `tailscale serve` replaces a `Tailscale-User-Login` header sent by the client. Test from another tailnet device: `curl -H 'Tailscale-User-Login: someone@else' https://<server>.ts.net/api/recipes` must still answer as the device's real user (or 401 for a non-allowed one).
+- Not installed on a phone yet. No push notifications.
+- The user mentioned an earlier chat about their meal preferences, but it wasn't in any Claude Code transcript (probably a claude.ai chat). If they paste it, update `frontend/src/data/starterRecipes.ts`.
 
 ## Next steps (in order)
 
-1. **Connect Supabase:** the user creates a project and runs `supabase/migrations/0001_init.sql` in the SQL Editor. Put the URL and anon key in `.env.local` (copy from `.env.example`; it's gitignored). Optionally turn off "Confirm email". Then test sign-up, the starter data loading, every write path, and RLS with a second account.
-2. **Deploy:** import the repo into Vercel with the env vars `VITE_SUPABASE_URL` and `VITE_SUPABASE_ANON_KEY`, then install on the phone (Android: Chrome menu → Install app; iPhone: Share → Add to Home Screen).
-3. **Features the user has asked about, roughly in priority order:**
-   - **Payments tracker:** bills and payments due, paid/unpaid, recurring. Probably a new `features/payments/` with its own table, migration `0002_…`, a bottom-nav tab and a "due soon" block on Today.
-   - **Calendar connection:** two-way Google Calendar sync to manage everything centrally. Needs Google OAuth (Supabase can be the Google provider) and probably a server-side function.
+1. **Install on the Ubuntu server:** follow README → "Put it on your server" (`sudo deploy/setup-server.sh <tailscale login>`, then `deploy/deploy.sh`). Do the header check above, install on the phone and run `sudo systemctl start hearth-backup` once to check backups. Set up an off-machine copy of `/var/backups/hearth`.
+2. **Features the user has asked about, roughly in priority order:**
+   - **Payments tracker:** bills and payments due, paid/unpaid, recurring. A new entity + `TableSpec` + migration in the backend, a type in `lib/types.ts`, a `features/payments/` folder, a bottom-nav tab and a "due soon" block on Today.
+   - **Calendar connection:** two-way Google Calendar sync. The .NET backend can do the Google OAuth flow and hold the tokens server-side.
    - Instagram recipe import (for now the reel link can be pasted into the recipe's link field).
-   - Push notifications, breakfast/dinner slots (the `slot` column already exists), a native wrapper.
+   - Push notifications, breakfast/dinner slots (the `slot` column exists; widen its CHECK constraint), a native wrapper.
+3. **If moving to PostgreSQL:** add `Npgsql.EntityFrameworkCore.PostgreSQL`, a `"Postgres"` case in `Program.cs`, and a separate migrations set (EF migrations are provider-specific); copy the data over once.
 
 ## Working on Linux
 
 ```bash
 git clone https://github.com/pavanmani/Hearth.git hearth && cd hearth
-nvm install && nvm use        # Node 24, from .nvmrc
-npm ci
-cp .env.example .env.local    # fill in later, or leave empty for demo mode
-npm run dev                   # http://localhost:5173
-npm test
-npm run build
+
+# API (needs the .NET 10 SDK)
+cd backend && dotnet tool restore && dotnet test
+dotnet run --project Hearth.Api          # http://127.0.0.1:5080, hearth.db in Hearth.Api/
+
+# App (needs Node 24, from frontend/.nvmrc)
+cd ../frontend && nvm install && nvm use && npm ci
+npm run dev                              # http://localhost:5173, proxies /api to :5080
+npm test && npm run build
 ```
 
+- Schema change: edit the entity/`HearthDb`, then from `backend/`: `dotnet ef migrations add <Name> --project Hearth.Api --output-dir Data/Migrations/Sqlite`. Migrations apply on startup.
+- On this dev machine the SDK was installed with `dotnet-install.sh` into `~/.dotnet` (not on PATH by default: `export PATH=$HOME/.dotnet:$PATH`).
 - `.gitattributes` forces LF line endings, so files look the same on Windows and Linux.
-- The Windows checkout lived at `C:\Workspace\planner`. Nothing in the code depends on the folder name.
-- `.claude/launch.json` defines the dev server (`npm run dev -- --port 5173 --strictPort`) for Claude's browser preview.
+- `.claude/launch.json` defines `hearth-web` (Vite on 5173) and `hearth-api` (the API on 5080) for Claude's browser preview.
 
 ## Conventions
 
@@ -114,4 +135,5 @@ npm run build
 - Visual style: banana-leaf green `leaf #1f4d3a`, turmeric `#e8a317`, yolk tint `#fbefc9` for egg days, chili red `#b23f28` for overdue/errors, background `paper #f2f4ef`. Tokens are in `src/index.css` (`@theme`). Dish names and page titles use Young Serif. Lists use grouped white panels (`Panel`) with hairline rows. The egg-day switch is the one bold element.
 - UI copy: plain, sentence case, buttons that say exactly what they do.
 - Keep rule logic in pure, tested modules (`suggest.ts`, `streaks.ts`, `group.ts`, `gcal.ts`) and add tests there.
-- New tables: add a migration, a type in `lib/types.ts`, an entry in `Tables` and `db`, and an RLS policy using the same `own rows` pattern.
+- New tables: an entity in `Data/Entities.cs`, a `DbSet` and its keys/constraints in `HearthDb`, a `TableSpec` in `TableEndpoints.MapTables`, an EF migration and API tests; then a type in `lib/types.ts` and an entry in `Tables` and `db`.
+- Keep the EF model provider-neutral: no raw SQL beyond portable CHECK constraints, app-generated ids, no SQLite-only functions.
