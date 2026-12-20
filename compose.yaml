@@ -1,0 +1,38 @@
+# Hearth on your server. Settings come from .env (copy .env.example).
+#   Start or update:  deploy/deploy.sh
+#   Back up now:      docker compose run --rm backup
+#   Logs:             docker compose logs -f hearth
+
+services:
+  hearth:
+    build: .
+    image: hearth:latest
+    restart: unless-stopped
+    ports:
+      # 127.0.0.1 only. Docker publishes on every interface by default (and bypasses ufw), which
+      # would let anyone on your LAN skip Tailscale and fake the login header. `tailscale serve`
+      # on the host is the only way in.
+      - "127.0.0.1:${HEARTH_PORT:-5080}:8080"
+    environment:
+      Auth__Mode: Tailscale
+      Auth__AllowedLogins__0: ${HEARTH_TAILSCALE_LOGIN:?Set HEARTH_TAILSCALE_LOGIN in .env}
+    volumes:
+      - hearth-data:/data
+
+  # One-off job, not a running service: started by cron (see README) or by hand.
+  backup:
+    build:
+      context: deploy
+      dockerfile: backup.Dockerfile
+    image: hearth-backup:latest
+    profiles: [backup]
+    environment:
+      KEEP: ${HEARTH_BACKUP_KEEP:-14}
+    volumes:
+      - hearth-data:/data
+      - ${HEARTH_BACKUP_DIR:-./backups}:/backups
+
+volumes:
+  hearth-data:
+    # A fixed name, so the data doesn't depend on the folder the repo is cloned into.
+    name: hearth-data

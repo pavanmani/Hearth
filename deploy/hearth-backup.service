@@ -1,8 +1,0 @@
-[Unit]
-Description=Back up the Hearth database
-
-[Service]
-Type=oneshot
-User=hearth
-Group=hearth
-ExecStart=/opt/hearth-deploy/backup.sh

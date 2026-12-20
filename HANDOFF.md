@@ -21,7 +21,7 @@ A personal, phone-first planner (PWA) for one user. The long-term idea is one pl
 - **Food taste:** likes almost everything **except bitter gourd (kakarakaya/karela). Never suggest or seed it.** Starter recipes lean Andhra/Telangana and South Indian.
 - **Tracker:** each habit is either a checkbox or a timed activity, the user's choice per habit.
 - **Reminders:** shown in the app (Today screen) plus a manual "Add to Google Calendar" link. The user doesn't check Google Calendar much, so its notifications do the alerting.
-- **Hosting and storage (changed 20 Dec 2026):** self-hosted on the user's own Ubuntu server, reachable **only over Tailscale**. An ASP.NET Core API (.NET 10) with **EF Core and SQLite** stores the data and also serves the built app. EF was chosen so a later move to PostgreSQL (or another SQL server) is a provider swap, not a rewrite. Supabase and Vercel were dropped before they were ever used.
+- **Hosting and storage (changed 20 Dec 2026):** self-hosted on the user's own Ubuntu server, reachable **only over Tailscale**. An ASP.NET Core API (.NET 10) with **EF Core and SQLite** stores the data and also serves the built app. It runs in **Docker** (one container, Compose; the user already had Docker on the server), with `tailscale serve` on the host. EF was chosen so a later move to PostgreSQL (or another SQL server) is a provider swap, not a rewrite. Supabase and Vercel were dropped before they were ever used.
 - **No login screen:** single user, and Tailscale is the access layer. The API checks the `Tailscale-User-Login` header that `tailscale serve` adds against `Auth:AllowedLogins`. If the app is ever shared or exposed beyond the tailnet, add ASP.NET cookie auth or Identity instead.
 - **Demo mode stays:** `VITE_DEMO=true` keeps data in the browser with no API, handy for UI work.
 - **Repo layout:** `frontend/` (React) and `backend/` (.NET), plus `deploy/`.
@@ -64,7 +64,10 @@ backend/
     Api/Json.cs          snake_case wire format, "HH:mm" times
     Auth/TailscaleAuth.cs     Tailscale-User-Login header check
   Hearth.Api.Tests/      integration tests (each class gets its own SQLite file)
-deploy/                  hearth.service, backup timer, setup-server.sh, deploy.sh, backup.sh
+Dockerfile               multi-stage: Node builds the app, .NET SDK publishes the API, aspnet runtime runs both as non-root
+compose.yaml             hearth service (port on 127.0.0.1 only, volume hearth-data) + backup job (profile "backup")
+.env.example             HEARTH_TAILSCALE_LOGIN and optional port/backup settings; copy to .env (gitignored)
+deploy/                  deploy.sh (build, start, health check, rollback), backup.Dockerfile + backup.sh, SERVER-SETUP.md
 ```
 
 ### How the main pieces work
@@ -94,14 +97,15 @@ deploy/                  hearth.service, backup timer, setup-server.sh, deploy.s
 - Code is on GitHub at `pavanmani/Hearth`, branch `master` (remote `origin`).
 
 **Not done or not verified**
-- **Not yet installed on the server.** `deploy/setup-server.sh` and `deploy/deploy.sh` were syntax-checked and the systemd units pass `systemd-analyze verify` (apart from the not-yet-installed binaries), but neither script has run on a real machine.
+- Docker images built and tested on the dev machine with plain `docker run` using the same settings as `compose.yaml`: port published on 127.0.0.1 only (unreachable via the LAN IP), runs as uid 1654, 401/200 auth, data survives a restart, the backup job writes a checked `.db.gz` owned by the host user and leaves the database files owned by the app, and the README restore steps bring back the backed-up data.
+- **Not yet installed on the server.** `compose.yaml` itself and `deploy/deploy.sh` haven't run anywhere: the dev machine has no Compose plugin. The first real run is the server setup.
 - **To confirm on the server:** that `tailscale serve` replaces a `Tailscale-User-Login` header sent by the client. Test from another tailnet device: `curl -H 'Tailscale-User-Login: someone@else' https://<server>.ts.net/api/recipes` must still answer as the device's real user (or 401 for a non-allowed one).
 - Not installed on a phone yet. No push notifications.
 - The user mentioned an earlier chat about their meal preferences, but it wasn't in any Claude Code transcript (probably a claude.ai chat). If they paste it, update `frontend/src/data/starterRecipes.ts`.
 
 ## Next steps (in order)
 
-1. **Install on the Ubuntu server:** follow README → "Put it on your server" (`sudo deploy/setup-server.sh <tailscale login>`, then `deploy/deploy.sh`). Do the header check above, install on the phone and run `sudo systemctl start hearth-backup` once to check backups. Set up an off-machine copy of `/var/backups/hearth`.
+1. **Install on the Ubuntu server:** follow [deploy/SERVER-SETUP.md](deploy/SERVER-SETUP.md) step by step (it includes the header check above, phone install, and the nightly backup cron). Set up an off-machine copy of `~/hearth/backups`.
 2. **Features the user has asked about, roughly in priority order:**
    - **Payments tracker:** bills and payments due, paid/unpaid, recurring. A new entity + `TableSpec` + migration in the backend, a type in `lib/types.ts`, a `features/payments/` folder, a bottom-nav tab and a "due soon" block on Today.
    - **Calendar connection:** two-way Google Calendar sync. The .NET backend can do the Google OAuth flow and hold the tokens server-side.

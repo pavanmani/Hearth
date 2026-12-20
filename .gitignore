@@ -16,3 +16,7 @@ backend/Hearth.Api/wwwroot/
 # Deploy output and tool scratch
 build/
 .playwright-mcp/
+
+# Docker setup
+.env
+backups/

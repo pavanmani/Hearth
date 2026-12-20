@@ -6,7 +6,7 @@ Hearth is a phone-first home for running your day. It has three parts so far:
 - **Tracker**: habits you tick off (Gym) or log in minutes (Study, 60 min goal), with streaks and a 7-day view.
 - **Notes**: notes and dated reminders. Reminders show on the Today screen, and **Add to Google Calendar** pre-fills an event so your phone alerts you.
 
-Built with React, TypeScript, Vite and Tailwind, on an ASP.NET Core API with SQLite. It runs on your own server, reachable only over your Tailscale network, and installs to your phone's home screen as a PWA.
+Built with React, TypeScript, Vite and Tailwind, on an ASP.NET Core API with SQLite. It runs in Docker on your own server, reachable only over your Tailscale network, and installs to your phone's home screen as a PWA.
 
 ## Renaming the app
 
@@ -45,60 +45,53 @@ cd backend && dotnet test      # every API route against a real SQLite database
 
 ## Put it on your server
 
-Hearth runs on an Ubuntu machine as one process: the API also serves the built app. [Tailscale](https://tailscale.com) gives it an HTTPS address that only your own devices can reach.
+Hearth runs on your Ubuntu server as one Docker container: the API also serves the built app. [Tailscale](https://tailscale.com) on the host gives it an HTTPS address that only your own devices can reach.
 
 ```
 phone / laptop (your tailnet)
    │  https://<server>.<tailnet>.ts.net
    ▼
-tailscale serve   (HTTPS; tells Hearth which Tailscale user is calling)
+tailscale serve  (on the host: HTTPS, tells Hearth which Tailscale user is calling)
    │  http://127.0.0.1:5080
    ▼
-Hearth.Api  ─ /api/*  data
-            ─ /*      the app
-            └ SQLite  /var/lib/hearth/hearth.db
+hearth container ─ /api/*  data
+                 ─ /*      the app
+                 └ volume "hearth-data" → /data/hearth.db (SQLite)
 ```
 
-**Once, on the server:**
-
-1. Install [Tailscale](https://tailscale.com/download/linux) and log in. In the Tailscale admin console, turn on **DNS → MagicDNS** and **HTTPS Certificates**.
-2. Install Node 24 and the .NET 10 SDK, then clone this repository.
-3. Find your Tailscale login with `tailscale whois $(tailscale ip -4)` (it looks like `you@github` or `you@gmail.com`), then run:
-
-   ```bash
-   sudo deploy/setup-server.sh you@github
-   ```
-
-   This creates a `hearth` system user, the data and backup folders, the systemd service, a nightly backup timer and the `tailscale serve` HTTPS proxy. Only the login you give can use the API.
-
-**Every time you want to ship a change:**
+The step-by-step setup over SSH is in [deploy/SERVER-SETUP.md](deploy/SERVER-SETUP.md). In short:
 
 ```bash
-git pull
-deploy/deploy.sh
+cp .env.example .env              # set HEARTH_TAILSCALE_LOGIN
+deploy/deploy.sh                  # build and start (again after every git pull)
+sudo tailscale serve --bg 5080    # once: HTTPS on your tailnet
 ```
 
-It builds the app and API, installs them to `/opt/hearth`, restarts the service and prints the address.
-
-**On your phone** (with the Tailscale app connected), open that `https://….ts.net` address:
-
-- **Android (Chrome):** menu ⋮ → **Add to Home screen** / **Install app**.
-- **iPhone (Safari):** Share → **Add to Home Screen**.
+`deploy/deploy.sh rollback` returns to the image that ran before the last deploy.
 
 ### Security
 
-- Kestrel listens on `127.0.0.1` only, so nothing on your LAN or the internet can reach it. Requests can only arrive through `tailscale serve`.
-- The API accepts only requests whose `Tailscale-User-Login` (added by `tailscale serve`) is in `Auth:AllowedLogins`. Others get 401. The app's static files load without it, but they hold no data.
+- The container's port is published on `127.0.0.1` only, so nothing on your LAN or the internet can reach it. Requests can only arrive through `tailscale serve`. Don't change the `ports:` line in [compose.yaml](compose.yaml) to drop the `127.0.0.1:` part: Docker would then publish it on every interface, bypassing `ufw`.
+- The API accepts only requests whose `Tailscale-User-Login` (added by `tailscale serve`) matches `HEARTH_TAILSCALE_LOGIN`. Others get 401. The app's static files load without it, but they hold no data.
 - Never run `tailscale funnel` for this port: that would publish it to the internet.
+- The app runs as a non-root user inside the container.
 - Your phone's lock screen is the remaining guard: anyone holding your unlocked phone is on your tailnet.
 
 ### Backups
 
-Every night at 03:30, `hearth-backup.timer` writes a checked, compressed copy to `/var/backups/hearth`, keeping the newest 14. Copy that folder to another machine or disk as well: a backup on the same drive is lost with it.
+`docker compose run --rm backup` writes a checked, compressed copy of the database to `./backups` (or `HEARTH_BACKUP_DIR`), keeping the newest 14. The setup guide schedules it nightly with cron. Copy the backups to another machine or disk as well: a backup on the same drive is lost with it.
 
-- Back up now: `sudo systemctl start hearth-backup`
-- Restore: `sudo systemctl stop hearth`, then `gunzip -c /var/backups/hearth/hearth-….db.gz | sudo -u hearth tee /var/lib/hearth/hearth.db >/dev/null`, delete any `hearth.db-wal` and `hearth.db-shm` next to it, and `sudo systemctl start hearth`.
-- Logs: `journalctl -u hearth -f`
+Restore (replace the file name):
+
+```bash
+docker compose stop hearth
+gunzip -c backups/hearth-2026-12-20-033000.db.gz > /tmp/hearth.db
+docker run --rm -v hearth-data:/data -v /tmp/hearth.db:/restore.db alpine \
+  sh -c 'cp /restore.db /data/hearth.db && rm -f /data/hearth.db-wal /data/hearth.db-shm && chown 1654:1654 /data/hearth.db'
+docker compose start hearth
+```
+
+Logs: `docker compose logs -f hearth`
 
 ## Reminders
 
@@ -120,7 +113,8 @@ frontend/                  React PWA
 backend/
   Hearth.Api/              ASP.NET Core API + EF Core (SQLite); serves the built app in production
   Hearth.Api.Tests/        API integration tests
-deploy/                    systemd units, setup, deploy and backup scripts
+Dockerfile, compose.yaml   the app image and how it runs
+deploy/                    deploy script, backup job, server setup guide
 ```
 
 ## Ideas for later
