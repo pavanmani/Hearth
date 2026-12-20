@@ -91,7 +91,7 @@ deploy/                  hearth.service, backup timer, setup-server.sh, deploy.s
 - End to end with the built app served by the API in a browser: starter data seeded once, egg-day switch, suggest a dish, +15 study minutes twice (one row at 30), a timed reminder (`18:30` round-trips), a settings PATCH. No console errors.
 - A self-contained `dotnet publish` run in Production mode: health OK, 401 without or with a wrong Tailscale login, 200 for the allowed one, and the app shell is served.
 - Earlier (v1): every screen clicked through at 375×812 in demo mode.
-- Code is on GitHub at `pavanmani/Hearth`, branch `master` (the local remote is named `pavanmani`).
+- Code is on GitHub at `pavanmani/Hearth`, branch `master` (remote `origin`).
 
 **Not done or not verified**
 - **Not yet installed on the server.** `deploy/setup-server.sh` and `deploy/deploy.sh` were syntax-checked and the systemd units pass `systemd-analyze verify` (apart from the not-yet-installed binaries), but neither script has run on a real machine.
