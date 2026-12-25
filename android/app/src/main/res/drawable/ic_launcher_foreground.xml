@@ -1,0 +1,25 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- The web app's leaf and yolk (frontend/public/favicon.svg), shrunk to fit Android's icon safe area. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="512"
+    android:viewportHeight="512">
+    <group
+        android:pivotX="256"
+        android:pivotY="256"
+        android:scaleX="0.6"
+        android:scaleY="0.6">
+        <path
+            android:fillColor="#3F7A5A"
+            android:pathData="M120,300c40,-150 210,-205 300,-175 -25,120 -150,215 -300,175z" />
+        <path
+            android:pathData="M140,292C220,230 300,190 395,140"
+            android:strokeWidth="10"
+            android:strokeColor="#1F4D3A"
+            android:strokeLineCap="round" />
+        <path
+            android:fillColor="#E8A317"
+            android:pathData="M124,356a62,62 0,1 1,124 0a62,62 0,1 1,-124 0z" />
+    </group>
+</vector>

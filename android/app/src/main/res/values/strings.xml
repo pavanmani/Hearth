@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- The app's display name. Change it here and nowhere else. -->
+    <string name="app_name">Hearth</string>
+    <string name="blank_app_message">The blank app is running.</string>
+</resources>
