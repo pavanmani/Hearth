@@ -53,6 +53,8 @@ dependencies {
     implementation(libs.compose.material3)
     implementation(libs.compose.ui.tooling.preview)
     implementation(libs.activity.compose)
+    implementation(libs.navigation.compose)
+    implementation(libs.lifecycle.compose)
     implementation(libs.room.runtime)
     implementation(libs.sqlite.framework)
     implementation(libs.coroutines.android)
