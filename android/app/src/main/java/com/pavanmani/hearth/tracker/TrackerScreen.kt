@@ -116,8 +116,8 @@ fun TrackerScreen(app: HearthApp, onEdit: (String?) -> Unit) {
                 color = Muted,
             )
         }
-        PanelSection("Planned for this day", planned, row)
-        PanelSection("Rest day for these", resting, row)
+        PanelSection("Planned for this day", planned, row = row)
+        PanelSection("Rest day for these", resting, row = row)
         PanelSection("Paused", paused) { activity ->
             Text(
                 activity.name,
@@ -154,11 +154,12 @@ private fun DayPicker(date: LocalDate, today: LocalDate, onPrevious: () -> Unit,
 
 /** @param onChange is given a function that turns the day's old log into the new one. */
 @Composable
-private fun ActivityRow(
+fun ActivityRow(
     activity: Activity,
     logsByDate: Map<LocalDate, ActivityLog>,
     date: LocalDate,
     today: LocalDate,
+    showWeek: Boolean = true,
     onOpen: () -> Unit,
     onChange: ((ActivityLog) -> ActivityLog) -> Unit,
 ) {
@@ -206,7 +207,7 @@ private fun ActivityRow(
             }
         }
         if (isTimed) MinutesBar(log?.minutes ?: 0, target, done, hexColor(activity.color))
-        WeekGrid(activity, logsByDate, today)
+        if (showWeek) WeekGrid(activity, logsByDate, today)
     }
 }
 

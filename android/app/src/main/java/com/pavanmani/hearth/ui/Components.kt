@@ -6,10 +6,12 @@ import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -19,12 +21,16 @@ import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
+import androidx.compose.material3.FilterChip
+import androidx.compose.material3.FilterChipDefaults
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -43,6 +49,7 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.LifecycleResumeEffect
@@ -112,21 +119,90 @@ fun PrimaryButton(
 
 /** A white panel with thin lines between its rows, under an optional heading. */
 @Composable
-fun <T> PanelSection(title: String?, items: List<T>, row: @Composable (T) -> Unit) {
+fun <T> PanelSection(
+    title: String?,
+    items: List<T>,
+    action: @Composable () -> Unit = {},
+    row: @Composable (T) -> Unit,
+) {
     if (items.isEmpty()) return
     Column(Modifier.padding(start = 16.dp, end = 16.dp, bottom = 24.dp)) {
-        if (title != null) {
-            Text(
-                title,
-                Modifier.padding(start = 4.dp, bottom = 8.dp).semantics { heading() },
-                color = Muted,
-                style = MaterialTheme.typography.labelLarge,
-            )
-        }
-        Column(Modifier.clip(RoundedCornerShape(16.dp)).background(Surface)) {
+        if (title != null) SectionTitle(title, action)
+        Panel {
             items.forEachIndexed { index, item ->
                 if (index > 0) HorizontalDivider(color = Line)
                 row(item)
+            }
+        }
+    }
+}
+
+/** A white box with rounded corners. */
+@Composable
+fun Panel(modifier: Modifier = Modifier, content: @Composable ColumnScope.() -> Unit) {
+    Column(modifier.fillMaxWidth().clip(RoundedCornerShape(16.dp)).background(Surface), content = content)
+}
+
+@Composable
+fun SectionTitle(title: String, action: @Composable () -> Unit = {}) {
+    Row(
+        Modifier.fillMaxWidth().padding(start = 4.dp, bottom = 8.dp),
+        horizontalArrangement = Arrangement.SpaceBetween,
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Text(title, Modifier.semantics { heading() }, color = Muted, style = MaterialTheme.typography.labelLarge)
+        action()
+    }
+}
+
+/** One chip in a row of filters or choices. */
+@Composable
+fun ChoiceChip(label: String, selected: Boolean, onClick: () -> Unit) {
+    FilterChip(
+        selected, onClick, { Text(label) },
+        shape = CircleShape,
+        colors = FilterChipDefaults.filterChipColors(
+            containerColor = Surface,
+            labelColor = Ink,
+            selectedContainerColor = Leaf,
+            selectedLabelColor = Color.White,
+        ),
+    )
+}
+
+@Composable
+fun SearchBox(value: String, onChange: (String) -> Unit) {
+    OutlinedTextField(
+        value, onChange, Modifier.fillMaxWidth(),
+        placeholder = { Text("Search recipes") },
+        leadingIcon = { Icon(painterResource(R.drawable.ic_search), null, Modifier.size(18.dp), tint = Muted) },
+        singleLine = true, shape = InputShape, colors = inputColors(),
+        keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
+    )
+}
+
+val dayNames = listOf("Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday")
+val mondayFirst = listOf(1, 2, 3, 4, 5, 6, 0)
+
+/** Seven buttons, Monday to Sunday, that can each be on or off. Days count from 0 = Sunday. */
+@Composable
+fun WeekdayButtons(chosen: Set<Int>, onColor: Color, onTextColor: Color, onChange: (Set<Int>) -> Unit) {
+    val shape = RoundedCornerShape(12.dp)
+    Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+        for (day in mondayFirst) {
+            val on = day in chosen
+            Box(
+                Modifier
+                    .weight(1f)
+                    .height(48.dp)
+                    .clip(shape)
+                    .background(if (on) onColor else Surface)
+                    .border(1.dp, if (on) onColor else Line, shape)
+                    .toggleable(on, role = Role.Checkbox) { onChange(if (it) chosen + day else chosen - day) }
+                    .semantics { contentDescription = dayNames[day] },
+                contentAlignment = Alignment.Center,
+            ) {
+                Text(dayNames[day].take(1), color = if (on) onTextColor else Muted, fontWeight = FontWeight.SemiBold)
             }
         }
     }

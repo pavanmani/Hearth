@@ -24,6 +24,7 @@ val Leaf = Color(0xFF1F4D3A)
 val LeafSoft = Color(0xFFE2EBE3)
 val Turmeric = Color(0xFFE8A317)
 val Yolk = Color(0xFFFBEFC9)
+val EggText = Color(0xFF7A5507)
 val Chili = Color(0xFFB23F28)
 val ChiliSoft = Color(0xFFF8E3DD)
 

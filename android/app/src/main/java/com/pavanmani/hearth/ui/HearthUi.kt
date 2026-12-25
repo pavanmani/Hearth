@@ -34,13 +34,28 @@ import androidx.navigation.compose.rememberNavController
 import androidx.navigation.toRoute
 import com.pavanmani.hearth.HearthApp
 import com.pavanmani.hearth.R
+import com.pavanmani.hearth.meals.LunchDayScreen
+import com.pavanmani.hearth.meals.MealsScreen
+import com.pavanmani.hearth.meals.RecipeForm
+import com.pavanmani.hearth.meals.RecipesScreen
 import com.pavanmani.hearth.notes.NoteForm
 import com.pavanmani.hearth.notes.NotesScreen
+import com.pavanmani.hearth.settings.SettingsScreen
+import com.pavanmani.hearth.today.TodayScreen
 import com.pavanmani.hearth.tracker.ActivityForm
 import com.pavanmani.hearth.tracker.TrackerScreen
+import java.time.LocalDate
 import kotlinx.serialization.Serializable
 
 // The app's addresses, like URLs on the web. A null id means "make a new one".
+@Serializable private object TodayTab
+@Serializable private object TodayHome
+@Serializable private object Settings
+@Serializable private object MealsTab
+@Serializable private object MealsHome
+@Serializable private data class LunchDay(val date: String)
+@Serializable private object Recipes
+@Serializable private data class EditRecipe(val id: String? = null)
 @Serializable private object TrackerTab
 @Serializable private object TrackerHome
 @Serializable private data class EditActivity(val id: String? = null)
@@ -48,11 +63,13 @@ import kotlinx.serialization.Serializable
 @Serializable private object NotesHome
 @Serializable private data class EditNote(val id: String? = null)
 
-private class Tab(val route: Any, val label: String, @param:DrawableRes val icon: Int)
+private class Tab(val route: Any, val home: Any, val label: String, @param:DrawableRes val icon: Int)
 
 private val tabs = listOf(
-    Tab(TrackerTab, "Tracker", R.drawable.ic_list_checks),
-    Tab(NotesTab, "Notes", R.drawable.ic_notebook_pen),
+    Tab(TodayTab, TodayHome, "Today", R.drawable.ic_sun),
+    Tab(MealsTab, MealsHome, "Meals", R.drawable.ic_cooking_pot),
+    Tab(TrackerTab, TrackerHome, "Tracker", R.drawable.ic_list_checks),
+    Tab(NotesTab, NotesHome, "Notes", R.drawable.ic_notebook_pen),
 )
 
 /** The frame around every screen: the error banner, the current screen, and the tabs at the bottom. */
@@ -82,20 +99,52 @@ private fun Screens(app: HearthApp, navController: NavHostController) {
         if (current.lifecycle.currentState == Lifecycle.State.RESUMED) navController.popBackStack()
     }
 
-    NavHost(navController, startDestination = TrackerTab) {
+    fun open(route: Any) = navController.navigate(route) { launchSingleTop = true }
+
+    NavHost(navController, startDestination = TodayTab) {
+        navigation<TodayTab>(startDestination = TodayHome) {
+            composable<TodayHome> {
+                TodayScreen(
+                    app,
+                    onSettings = { open(Settings) },
+                    onLunch = { open(LunchDay(it.toString())) },
+                    onEditActivity = { open(EditActivity(it)) },
+                    onEditNote = { open(EditNote(it)) },
+                    onAllHabits = { navController.openTab(TrackerTab) },
+                    onAllNotes = { navController.openTab(NotesTab) },
+                )
+            }
+            composable<Settings> { SettingsScreen(app, onBack = ::goBack) }
+        }
+        navigation<MealsTab>(startDestination = MealsHome) {
+            composable<MealsHome> {
+                MealsScreen(app, onOpenDay = { open(LunchDay(it.toString())) }, onRecipes = { open(Recipes) })
+            }
+            composable<LunchDay> {
+                LunchDayScreen(app, LocalDate.parse(it.toRoute<LunchDay>().date), onBack = ::goBack)
+            }
+            composable<Recipes> { RecipesScreen(app, onEdit = { open(EditRecipe(it)) }, onBack = ::goBack) }
+            composable<EditRecipe> { RecipeForm(app, it.toRoute<EditRecipe>().id, onDone = ::goBack) }
+        }
         navigation<TrackerTab>(startDestination = TrackerHome) {
             composable<TrackerHome> {
-                TrackerScreen(app, onEdit = { navController.navigate(EditActivity(it)) { launchSingleTop = true } })
+                TrackerScreen(app, onEdit = { open(EditActivity(it)) })
             }
             composable<EditActivity> { ActivityForm(app, it.toRoute<EditActivity>().id, onDone = ::goBack) }
         }
         navigation<NotesTab>(startDestination = NotesHome) {
             composable<NotesHome> {
-                NotesScreen(app, onEdit = { navController.navigate(EditNote(it)) { launchSingleTop = true } })
+                NotesScreen(app, onEdit = { open(EditNote(it)) })
             }
             composable<EditNote> { NoteForm(app, it.toRoute<EditNote>().id, onDone = ::goBack) }
         }
     }
+}
+
+/** Shows a tab. Going back from any tab leads to Today. */
+private fun NavHostController.openTab(tab: Any) = navigate(tab) {
+    popUpTo(graph.findStartDestination().id)
+    launchSingleTop = true
 }
 
 @Composable
@@ -107,17 +156,9 @@ private fun BottomTabs(navController: NavHostController) {
             NavigationBarItem(
                 selected = selected,
                 onClick = {
-                    if (selected) {
-                        // Tapping the open tab returns to its first screen.
-                        navController.popBackStack(if (tab.route == NotesTab) NotesHome else TrackerHome, inclusive = false)
-                    } else {
-                        // Each tab remembers where you were.
-                        navController.navigate(tab.route) {
-                            popUpTo(navController.graph.findStartDestination().id) { saveState = true }
-                            launchSingleTop = true
-                            restoreState = true
-                        }
-                    }
+                    // Tapping the tab you are in returns to its first screen.
+                    val wentHome = selected && navController.popBackStack(tab.home, inclusive = false)
+                    if (!wentHome) navController.openTab(tab.route)
                 },
                 icon = { Icon(painterResource(tab.icon), contentDescription = null) },
                 label = { Text(tab.label) },

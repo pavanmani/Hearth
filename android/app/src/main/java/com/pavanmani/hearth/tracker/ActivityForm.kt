@@ -1,21 +1,17 @@
 package com.pavanmani.hearth.tracker
 
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.selectable
-import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Icon
@@ -34,7 +30,6 @@ import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
@@ -47,18 +42,15 @@ import com.pavanmani.hearth.ui.Field
 import com.pavanmani.hearth.ui.FormButtons
 import com.pavanmani.hearth.ui.InputShape
 import com.pavanmani.hearth.ui.Leaf
-import com.pavanmani.hearth.ui.Line
-import com.pavanmani.hearth.ui.Muted
 import com.pavanmani.hearth.ui.PageHeader
 import com.pavanmani.hearth.ui.Segmented
-import com.pavanmani.hearth.ui.Surface
+import com.pavanmani.hearth.ui.WeekdayButtons
 import com.pavanmani.hearth.ui.inputColors
+import com.pavanmani.hearth.ui.mondayFirst
 
 private val habitColors = listOf(
     "#1f4d3a" to "green", "#c98a0c" to "yellow", "#b8432b" to "red", "#3b6ea5" to "blue", "#7a5195" to "purple",
 )
-private val dayNames = listOf("Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday")
-private val mondayFirst = listOf(1, 2, 3, 4, 5, 6, 0)
 
 /** Adds a habit when [activityId] is null, otherwise edits that habit. */
 @Composable
@@ -130,13 +122,7 @@ private fun ActivityFields(app: HearthApp, existing: Activity?, nextSortOrder: I
                 }
             }
             Field("Days", hint = if (weekdays.isEmpty()) "Choose at least one day." else null) {
-                Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                    for (day in mondayFirst) {
-                        DayButton(dayNames[day], chosen = day in weekdays, Modifier.weight(1f)) { chosen ->
-                            weekdays = if (chosen) weekdays + day else weekdays - day
-                        }
-                    }
-                }
+                WeekdayButtons(weekdays.toSet(), Leaf, Color.White, onChange = { weekdays = it.toList() })
             }
             Field("Colour") {
                 Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
@@ -163,23 +149,6 @@ private fun ActivityFields(app: HearthApp, existing: Activity?, nextSortOrder: I
                 },
             )
         }
-    }
-}
-
-@Composable
-private fun DayButton(name: String, chosen: Boolean, modifier: Modifier, onChange: (Boolean) -> Unit) {
-    val shape = RoundedCornerShape(12.dp)
-    Box(
-        modifier
-            .height(48.dp)
-            .clip(shape)
-            .background(if (chosen) Leaf else Surface)
-            .border(1.dp, if (chosen) Leaf else Line, shape)
-            .toggleable(chosen, role = Role.Checkbox, onValueChange = onChange)
-            .semantics { contentDescription = name },
-        contentAlignment = Alignment.Center,
-    ) {
-        Text(name.take(1), color = if (chosen) Color.White else Muted, fontWeight = FontWeight.SemiBold)
     }
 }
 

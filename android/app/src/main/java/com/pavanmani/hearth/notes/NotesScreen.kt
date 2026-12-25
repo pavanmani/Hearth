@@ -107,23 +107,23 @@ fun NotesScreen(app: HearthApp, onEdit: (String?) -> Unit) {
                 color = Muted,
             )
         }
-        PanelSection("Overdue", groups.overdue, row)
-        PanelSection("Today", groups.today, row)
-        PanelSection("Next 7 days", groups.upcoming, row)
-        PanelSection("Later", groups.later, row)
-        PanelSection("Notes", groups.undated, row)
+        PanelSection("Overdue", groups.overdue, row = row)
+        PanelSection("Today", groups.today, row = row)
+        PanelSection("Next 7 days", groups.upcoming, row = row)
+        PanelSection("Later", groups.later, row = row)
+        PanelSection("Notes", groups.undated, row = row)
 
         if (groups.done.isNotEmpty()) {
             TextButton(onClick = { showDone = !showDone }, Modifier.padding(start = 8.dp)) {
                 Text("${if (showDone) "Hide" else "Show"} ${groups.done.size} done")
             }
-            if (showDone) PanelSection(null, groups.done, row)
+            if (showDone) PanelSection(null, groups.done, row = row)
         }
     }
 }
 
 @Composable
-private fun NoteRow(note: Note, today: LocalDate, onToggle: (Boolean) -> Unit, onOpen: () -> Unit) {
+fun NoteRow(note: Note, today: LocalDate, onToggle: (Boolean) -> Unit, onOpen: () -> Unit) {
     val due = dueLabel(note, today)
     val overdue = !note.done && note.dueDate != null && note.dueDate < today
     Row(Modifier.padding(start = 6.dp), verticalAlignment = Alignment.CenterVertically) {
