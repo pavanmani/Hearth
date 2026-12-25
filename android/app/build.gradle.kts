@@ -1,6 +1,9 @@
 plugins {
     alias(libs.plugins.android.application)
     alias(libs.plugins.kotlin.compose)
+    alias(libs.plugins.kotlin.serialization)
+    alias(libs.plugins.ksp) // runs Room's code generator while compiling
+    alias(libs.plugins.room)
 }
 
 android {
@@ -20,6 +23,14 @@ android {
         targetSdk = 36
         versionCode = 1
         versionName = "0.1.0"
+        testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
+    }
+
+    buildTypes {
+        debug {
+            // Test builds install as a separate app, so running tests can never touch your real data.
+            applicationIdSuffix = ".debug"
+        }
     }
 
     buildFeatures {
@@ -32,11 +43,24 @@ android {
     }
 }
 
+// Room writes each version of the table layout here. Later versions use it to upgrade old data.
+room3 {
+    schemaDirectory("$projectDir/schemas")
+}
+
 dependencies {
     implementation(platform(libs.compose.bom))
     implementation(libs.compose.material3)
     implementation(libs.compose.ui.tooling.preview)
     implementation(libs.activity.compose)
+    implementation(libs.room.runtime)
+    implementation(libs.sqlite.framework)
+    implementation(libs.coroutines.android)
+    implementation(libs.serialization.json)
+    ksp(libs.room.compiler)
     debugImplementation(libs.compose.ui.tooling)
     testImplementation(libs.junit)
+    androidTestImplementation(libs.androidx.test.junit)
+    androidTestImplementation(libs.androidx.test.runner)
+    androidTestImplementation(libs.coroutines.test)
 }

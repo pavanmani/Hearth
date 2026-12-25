@@ -19,12 +19,12 @@ fun Activity.isComplete(log: ActivityLog?): Boolean = when {
 }
 
 /** Local calendar day the habit was created, so earlier days don't count as missed. */
-private fun Activity.startDate(): LocalDate? = createdAt?.atZone(ZoneId.systemDefault())?.toLocalDate()
+private fun Activity.startDate(): LocalDate = createdAt.atZone(ZoneId.systemDefault()).toLocalDate()
 
 fun Activity.statusOn(date: LocalDate, log: ActivityLog?, today: LocalDate): DayStatus {
     if (isComplete(log)) return DayStatus.DONE
     val start = startDate()
-    if (!isScheduledOn(date) || (start != null && date < start)) return DayStatus.REST
+    if (!isScheduledOn(date) || date < start) return DayStatus.REST
     if (date == today) return DayStatus.PENDING
     val someTimeLogged = kind == ActivityKind.TIMED && log != null && log.minutes > 0
     return if (someTimeLogged) DayStatus.PARTIAL else DayStatus.MISSED
@@ -44,7 +44,7 @@ fun Activity.currentStreak(
     for (daysAgo in 0 until maxDays) {
         val date = today.minusDays(daysAgo.toLong())
         val log = logsByDate[date]
-        if (start != null && date < start && log == null) break
+        if (date < start && log == null) break
         if (isComplete(log)) {
             streak++
         } else if (isScheduledOn(date) && date != today) {

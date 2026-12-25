@@ -3,6 +3,7 @@ package com.pavanmani.hearth.rules
 import com.pavanmani.hearth.model.Activity
 import com.pavanmani.hearth.model.ActivityKind
 import com.pavanmani.hearth.model.ActivityLog
+import java.time.Instant
 import java.time.LocalDate
 import java.time.ZoneId
 import org.junit.Assert.assertEquals
@@ -11,8 +12,8 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class StreaksTest {
-    private val gym = Activity("g", "Gym", ActivityKind.CHECKBOX, null, weekdays = (1..6).toSet())
-    private val study = Activity("s", "Study", ActivityKind.TIMED, 60, weekdays = (0..6).toSet())
+    private val gym = Activity("g", "Gym", ActivityKind.CHECKBOX, null, weekdays = (1..6).toSet(), createdAt = Instant.EPOCH)
+    private val study = Activity("s", "Study", ActivityKind.TIMED, 60, weekdays = (0..6).toSet(), createdAt = Instant.EPOCH)
 
     // All in December 2026: the 12th is a Saturday, the 13th a Sunday.
     private fun dec(day: Int) = LocalDate.of(2026, 12, day)
