@@ -77,11 +77,12 @@ fun BillsScreen(app: HearthApp, links: MoneyLinks) {
         below = { Text(describe(totals, toPay), color = OnHeader) },
     ) {
         if (data.recurring.isEmpty()) {
-            Hint("Add rent, EMIs, card bills, salary, SIPs and subscriptions. Hearth works out each due date and reminds you on Today.")
+            Hint("Add rent, EMIs, card bills, salary and SIPs. Hearth works out each due date and reminds you on Today.")
         }
         PanelSection("Late", groups.overdue, color = ChiliSoft) { bill ->
             BillRow(app, data, bill, onOpen = { links.recurring(bill.item.id) }, tile = LateStyle)
         }
+        GoalsToFill(app, data, onOpen = links.goal)
         val sections = listOf(
             "To confirm" to groups.unconfirmed,
             "Due this week" to groups.thisWeek,

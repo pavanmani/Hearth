@@ -1,5 +1,9 @@
 package com.pavanmani.hearth.today
 
+import android.content.ActivityNotFoundException
+import android.content.ContentUris
+import android.content.Intent
+import android.provider.CalendarContract
 import android.provider.Settings
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -17,6 +21,7 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -25,9 +30,12 @@ import androidx.compose.material3.TextButton
 import androidx.compose.material3.VerticalDivider
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
@@ -37,6 +45,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.pavanmani.hearth.HearthApp
 import com.pavanmani.hearth.Message
 import com.pavanmani.hearth.R
+import com.pavanmani.hearth.data.startsOn
 import com.pavanmani.hearth.meals.LunchPlanner
 import com.pavanmani.hearth.meals.lunchPlanner
 import com.pavanmani.hearth.meals.saveLunch
@@ -49,10 +58,15 @@ import com.pavanmani.hearth.money.moneyData
 import com.pavanmani.hearth.notes.dueLabel
 import com.pavanmani.hearth.notes.finish
 import com.pavanmani.hearth.reminders.NotificationPrompt
+import com.pavanmani.hearth.rules.CalendarEvent
 import com.pavanmani.hearth.rules.StillToPay
 import com.pavanmani.hearth.rules.TodayItem
 import com.pavanmani.hearth.rules.TodayList
+import com.pavanmani.hearth.rules.billsNear
+import com.pavanmani.hearth.rules.eventTime
+import com.pavanmani.hearth.rules.eventsOn
 import com.pavanmani.hearth.rules.formatRupees
+import com.pavanmani.hearth.rules.headline
 import com.pavanmani.hearth.rules.inMonth
 import com.pavanmani.hearth.rules.income
 import com.pavanmani.hearth.rules.isBackupDue
@@ -80,6 +94,7 @@ import com.pavanmani.hearth.ui.PanelSection
 import com.pavanmani.hearth.ui.PanelShape
 import com.pavanmani.hearth.ui.RoundCheck
 import com.pavanmani.hearth.ui.SectionTitle
+import com.pavanmani.hearth.ui.TodayStyle
 import com.pavanmani.hearth.ui.format
 import com.pavanmani.hearth.ui.lateLabel
 import com.pavanmani.hearth.ui.pullUp
@@ -108,14 +123,14 @@ fun TodayScreen(
     val loadedNotes by app.store.notes.collectAsStateWithLifecycle(initialValue = null)
     val notes = loadedNotes ?: return
 
-    // Look as far ahead as this month's end, or the bill that wants the earliest reminder.
-    val furthest = data.recurring.maxOfOrNull { it.remindDays } ?: 0
-    val bills = data.occurrences(maxOf(today.plusDays(furthest.toLong()), YearMonth.from(today).atEndOfMonth()))
-    val list = todayList(bills, notes, today)
+    val bills = billsNear(data.recurring, data.entries, today, ::startsOn, atLeast = YearMonth.from(today).atEndOfMonth())
+    val events by remember(today) { app.calendar.events(today, today.plusDays(7)) }.collectAsStateWithLifecycle(initialValue = emptyList())
+    val list = todayList(bills, notes, today, events)
     val row: @Composable (TodayItem) -> Unit = { item ->
         when (item) {
             is TodayItem.Bill -> BillRow(app, data, item.bill, onOpen = { onBill(item.bill.item.id) })
             is TodayItem.Reminder -> ReminderRow(app, item.note, today, onOpen = { onEditNote(item.note.id) })
+            is TodayItem.Event -> EventRow(app, item.event, item.date, today)
         }
     }
 
@@ -140,16 +155,11 @@ fun TodayScreen(
         NotificationPrompt(needed = nextReminder(notes, Instant.now(), ZoneId.systemDefault()) != null)
         BackupReminder(app, planner, today, onSettings)
         if (!clear && hasMoney) moneyCard()
+        PanelSection("On your calendar", eventsOn(today, events)) { EventRow(app, it, today, today) }
         Habits(app, today, onEditActivity, onAllHabits)
         Lunch(app, planner, today, onOpen = { onLunch(today) })
         ComingUp(list.comingUp, onAdd = { onEditNote(null) }, onAllNotes, row)
     }
-}
-
-private fun headline(count: Int) = when (count) {
-    0 -> "All clear for today"
-    1 -> "1 thing needs you"
-    else -> "$count things need you"
 }
 
 private fun underHeadline(list: TodayList, today: LocalDate): String {
@@ -157,8 +167,7 @@ private fun underHeadline(list: TodayList, today: LocalDate): String {
         return if (list.lateCount == 0) "Nothing is late" else if (list.lateCount == 1) "1 is late" else "${list.lateCount} are late"
     }
     val next = list.comingUp.firstOrNull() ?: return "Nothing coming up this week"
-    val name = if (next is TodayItem.Bill) next.bill.item.name else (next as TodayItem.Reminder).note.title
-    return "Next: $name, ${if (next.date == today.plusDays(1)) "tomorrow" else next.date.format("EEEE")}"
+    return "Next: ${next.name}, ${if (next.date == today.plusDays(1)) "tomorrow" else next.date.format("EEEE")}"
 }
 
 /** A dated note with its icon on the left and its tick on the right. Ticking it off can be undone. */
@@ -178,6 +187,39 @@ private fun ReminderRow(app: HearthApp, note: Note, today: LocalDate, onOpen: ()
             )
         }
         RoundCheck(note.done, "Mark ${note.title} done", onChange = { app.finish(note) })
+    }
+}
+
+/** An event from the phone's calendar. Tapping it opens the calendar app. */
+@Composable
+private fun EventRow(app: HearthApp, event: CalendarEvent, day: LocalDate, today: LocalDate) {
+    val context = LocalContext.current
+    fun open() {
+        val intent = Intent(Intent.ACTION_VIEW, ContentUris.withAppendedId(CalendarContract.Events.CONTENT_URI, event.id))
+            .putExtra(CalendarContract.EXTRA_EVENT_BEGIN_TIME, event.begin.toEpochMilli())
+            .putExtra(CalendarContract.EXTRA_EVENT_END_TIME, event.end.toEpochMilli())
+        try {
+            context.startActivity(intent)
+        } catch (_: ActivityNotFoundException) {
+            app.error.value = "No app on this phone can open that event."
+        }
+    }
+    Row(
+        Modifier.fillMaxWidth().clickable(onClickLabel = "Open in your calendar", onClick = ::open).heightIn(min = 72.dp).padding(16.dp, 12.dp),
+        Arrangement.spacedBy(14.dp), Alignment.CenterVertically,
+    ) {
+        IconTile(R.drawable.ic_calendar, TodayStyle)
+        Column(Modifier.weight(1f)) {
+            Text(event.title, color = Ink, fontWeight = FontWeight.SemiBold, maxLines = 2, overflow = TextOverflow.Ellipsis)
+            val on = when (day) {
+                today -> ""
+                today.plusDays(1) -> "Tomorrow, "
+                else -> "${day.format("EEE d MMM")}, "
+            }
+            Text((on + eventTime(event, day)).replaceFirstChar { it.uppercase() }, color = Muted, style = MaterialTheme.typography.bodySmall)
+        }
+        // The colour of the calendar it comes from.
+        Box(Modifier.padding(end = 8.dp).size(10.dp).background(Color(event.color), CircleShape))
     }
 }
 

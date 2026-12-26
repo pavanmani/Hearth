@@ -1,12 +1,18 @@
 # Hearth
 
-Hearth is a phone-first home for running your day. It has three parts so far:
+Hearth is a phone-first home for running your day. There are two versions, which don't share data:
+
+- **The Android app**, in Kotlin, keeps everything on the phone and works offline. See [android/README.md](android/README.md).
+- **The web app**, described below, runs on your own server.
+
+The web app has four parts so far:
 
 - **Meals**: plan the day's lunch. Each day has an egg-day switch (veg-only or veg + egg), suggestions that skip anything planned in the last 10 days, and protein sides to reach your lunch protein goal. Comes with 43 Andhra/Telangana and South Indian starter dishes, all editable.
 - **Tracker**: habits you tick off (Gym) or log in minutes (Study, 60 min goal), with streaks and a 7-day view.
+- **Money**: accounts, spending, bills, cards, loans and investments, with a nightly reminder. See [docs/MONEY-PLAN.md](docs/MONEY-PLAN.md).
 - **Notes**: notes and dated reminders. Reminders show on the Today screen, and **Add to Google Calendar** pre-fills an event so your phone alerts you.
 
-Built with React, TypeScript, Vite and Tailwind, on an ASP.NET Core API with SQLite. It runs in Docker on your own server, reachable only over your Tailscale network, and installs to your phone's home screen as a PWA.
+The web app is built with React, TypeScript, Vite and Tailwind, on an ASP.NET Core API with SQLite. It runs in Docker on your own server, reachable only over your Tailscale network, and installs to your phone's home screen as a PWA.
 
 ## Renaming the app
 
@@ -95,7 +101,7 @@ Logs: `docker compose logs -f hearth`
 
 ## Reminders
 
-The app doesn't send push notifications yet. Two things cover it for now:
+The web app pushes the nightly money reminder, but not note reminders yet. Two things cover those for now:
 
 - The **Today** screen lists overdue, today's and next-7-day reminders.
 - **Add to Google Calendar** on a dated reminder opens a pre-filled event. Save it and Google Calendar notifies you using your default reminder setting (Calendar app → Settings → your calendar → Default notifications).
@@ -107,12 +113,14 @@ frontend/                  React PWA
   src/features/meals/      lunch week, day editor, recipes, suggest.ts (suggestion rules)
   src/features/tracker/    habits, streaks.ts
   src/features/notes/      notes and reminders, gcal.ts (calendar link)
+  src/features/money/      money screens (the rules are in the API)
   src/features/today/      home screen
   src/lib/db.ts            storage: the Hearth API, or the browser in demo mode
   src/data/                starter recipes and habits
 backend/
   Hearth.Api/              ASP.NET Core API + EF Core (SQLite); serves the built app in production
   Hearth.Api.Tests/        API integration tests
+android/                   the native Android app (Kotlin), with its own README
 Dockerfile, compose.yaml   the app image and how it runs
 deploy/                    deploy script, backup job, server setup guide
 docs/                      plans for upcoming features
@@ -123,4 +131,4 @@ docs/                      plans for upcoming features
 - Instagram recipe import (for now, paste the reel link into a recipe's **Recipe link** field)
 - Push notifications for reminders
 - Breakfast and dinner slots (the database already supports more slots)
-- A native app wrapper (Capacitor) if the PWA isn't enough
+- Sync between the Android app and the server

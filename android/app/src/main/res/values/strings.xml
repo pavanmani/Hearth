@@ -2,4 +2,6 @@
 <resources>
     <!-- The app's display name. Change it here and nowhere else. -->
     <string name="app_name">Hearth</string>
+    <string name="widget_name">Today</string>
+    <string name="widget_description">What needs you today, and a + for a new spend</string>
 </resources>

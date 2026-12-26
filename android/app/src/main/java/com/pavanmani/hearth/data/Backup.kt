@@ -7,6 +7,8 @@ import com.pavanmani.hearth.model.Activity
 import com.pavanmani.hearth.model.ActivityLog
 import com.pavanmani.hearth.model.DaySetting
 import com.pavanmani.hearth.model.Entry
+import com.pavanmani.hearth.model.Goal
+import com.pavanmani.hearth.model.GoalAllocation
 import com.pavanmani.hearth.model.Holding
 import com.pavanmani.hearth.model.HoldingValue
 import com.pavanmani.hearth.model.InstantSerializer
@@ -24,12 +26,13 @@ import kotlinx.serialization.Serializable
 import kotlinx.serialization.UseSerializers
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonNamingStrategy
+import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.int
 import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
 
 /** Raise this when the backup's contents change, and teach [decodeBackup] to read the older version. */
-const val BACKUP_VERSION = 2
+const val BACKUP_VERSION = 3
 
 /** The contents of a backup file. Rows marked as deleted are included. */
 @Serializable
@@ -58,8 +61,11 @@ data class MoneyBackup(
     val holdingValues: List<HoldingValue>,
     val recurring: List<Recurring>,
     val entries: List<Entry>,
+    /** Missing in version 2 files, which are from before goals existed. */
+    val goals: List<Goal> = emptyList(),
+    val goalAllocations: List<GoalAllocation> = emptyList(),
 ) {
-    fun tables(): List<List<Row>> = listOf(accounts, categories, holdings, holdingValues, recurring, entries)
+    fun tables(): List<List<Row>> = listOf(accounts, categories, holdings, holdingValues, recurring, entries, goals, goalAllocations)
 
     /** False if something points at a row that isn't in the file, such as an entry whose account is missing. */
     fun isWhole(): Boolean {
@@ -67,7 +73,9 @@ data class MoneyBackup(
         val references = categories.map { it.parentId } +
             holdingValues.map { it.holdingId } +
             recurring.flatMap { listOf(it.accountId, it.toAccountId, it.holdingId, it.categoryId) } +
-            entries.flatMap { listOf(it.accountId, it.toAccountId, it.holdingId, it.categoryId, it.recurringId) }
+            entries.flatMap { listOf(it.accountId, it.toAccountId, it.holdingId, it.categoryId, it.recurringId) } +
+            goals.map { it.entryId } +
+            goalAllocations.map { it.goalId }
         return ids.containsAll(references.filterNotNull())
     }
 }
@@ -94,6 +102,9 @@ fun decodeBackup(text: String): Backup {
         }
         json.decodeFromJsonElement(Backup.serializer(), file).also {
             if (version >= 2 && it.money == null) throw notABackup()
+            // Missing goals would otherwise be read as "no goals".
+            val money = file["money"] as? JsonObject
+            if (version >= 3 && money?.keys?.containsAll(listOf("goals", "goal_allocations")) != true) throw notABackup()
         }
     } catch (e: IllegalArgumentException) { // not JSON, or a value of the wrong type
         throw notABackup(e)

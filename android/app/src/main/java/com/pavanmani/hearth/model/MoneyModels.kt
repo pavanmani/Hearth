@@ -2,6 +2,7 @@
 
 package com.pavanmani.hearth.model
 
+import androidx.room3.ColumnInfo
 import androidx.room3.Entity
 import androidx.room3.Index
 import androidx.room3.PrimaryKey
@@ -158,9 +159,45 @@ data class Recurring(
     val remindDays: Int = 3,
     /** The app enters it by itself on the due date, for you to confirm. */
     val autopay: Boolean = false,
+    /** Also shown under Subscriptions. It is paid and reminded about like any other bill. */
+    @ColumnInfo(defaultValue = "0") val isSubscription: Boolean = false,
     val active: Boolean = true,
     val link: String? = null,
     val notes: String? = null,
+    override val createdAt: Instant = now(),
+    override val updatedAt: Instant = createdAt,
+    override val deletedAt: Instant? = null,
+) : Row
+
+@Serializable
+enum class GoalStatus { @SerialName("saving") SAVING, @SerialName("bought") BOUGHT }
+
+/** Something you want to buy. Without a [targetDate] it is a wish, with no monthly amount. */
+@Serializable
+@Entity(tableName = "goals")
+data class Goal(
+    @PrimaryKey override val id: String = newId(),
+    val name: String,
+    val targetPaise: Long,
+    val targetDate: LocalDate? = null,
+    val status: GoalStatus = GoalStatus.SAVING,
+    /** The spend that was added when you bought it. */
+    val entryId: String? = null,
+    val link: String? = null,
+    val notes: String? = null,
+    override val createdAt: Instant = now(),
+    override val updatedAt: Instant = createdAt,
+    override val deletedAt: Instant? = null,
+) : Row
+
+/** Money set aside for a goal, or taken back out when negative. It only labels money: no account changes. */
+@Serializable
+@Entity(tableName = "goal_allocations", indices = [Index("goalId")])
+data class GoalAllocation(
+    @PrimaryKey override val id: String = newId(),
+    val goalId: String,
+    val date: LocalDate,
+    val amountPaise: Long,
     override val createdAt: Instant = now(),
     override val updatedAt: Instant = createdAt,
     override val deletedAt: Instant? = null,

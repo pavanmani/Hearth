@@ -5,11 +5,13 @@ import android.net.Uri
 import android.util.Log
 import android.widget.Toast
 import androidx.core.content.edit
+import com.pavanmani.hearth.calendar.PhoneCalendar
 import com.pavanmani.hearth.data.BackupException
 import com.pavanmani.hearth.data.HearthDatabase
 import com.pavanmani.hearth.data.HearthStore
 import com.pavanmani.hearth.reminders.Reminders
 import com.pavanmani.hearth.rules.RuleException
+import com.pavanmani.hearth.widget.WidgetSettings
 import java.io.IOException
 import java.time.LocalDate
 import kotlinx.coroutines.CancellationException
@@ -31,6 +33,8 @@ class HearthApp : Application() {
     val store by lazy { HearthStore(HearthDatabase.open(this)) }
 
     val reminders by lazy { Reminders(this) }
+    val calendar by lazy { PhoneCalendar(this) }
+    val widget by lazy { WidgetSettings(this) }
 
     /** False until the first-run setup has finished. */
     val ready = MutableStateFlow(false)
@@ -41,8 +45,8 @@ class HearthApp : Application() {
     /** A short message for the bottom of the screen, or null. */
     val message = MutableStateFlow<Message?>(null)
 
-    /** True for a moment after the money reminder is tapped, until Money is on screen. */
-    val openMoney = MutableStateFlow(false)
+    /** Where a tapped notification or widget wants to go, until that page is on screen. */
+    val place = MutableStateFlow<Place?>(null)
 
     /** When this phone last exported a backup. Kept beside the database, because it isn't part of your data. */
     val lastExport by lazy { MutableStateFlow(readLastExport()) }
@@ -62,6 +66,9 @@ class HearthApp : Application() {
         change { combine(store.notes, store.money.accounts) { _, _ -> }.collect { reminders.check() } }
         // The same for autopay, so an item that is already due is entered as soon as you save it.
         change { combine(store.money.recurring, store.money.entries) { _, _ -> }.collect { enterAutopay() } }
+        change { combine(store.notes, store.money.recurring, store.money.entries) { _, _, _ -> }.collect { widget.refresh() } }
+        // The inner "change" keeps this going if the calendar refuses one copy.
+        change { store.notes.collect { change { calendar.copyReminders(it) } } }
     }
 
     /** Also runs whenever the app comes to the front, because the date may have changed. */

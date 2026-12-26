@@ -2,6 +2,7 @@
 
 package com.pavanmani.hearth.model
 
+import androidx.room3.ColumnInfo
 import androidx.room3.Entity
 import androidx.room3.Index
 import androidx.room3.PrimaryKey
@@ -161,6 +162,8 @@ data class Note(
     val dueTime: LocalTime? = null,
     val done: Boolean = false,
     val pinned: Boolean = false,
+    /** Keep a copy of this reminder in the phone's calendar. */
+    @ColumnInfo(defaultValue = "0") val inCalendar: Boolean = false,
     override val createdAt: Instant = now(),
     override val updatedAt: Instant = createdAt,
     override val deletedAt: Instant? = null,

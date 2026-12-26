@@ -52,9 +52,11 @@ private val repeats = listOf(
     1 to "Monthly", 2 to "Every 2 months", 3 to "Every 3 months", 6 to "Every 6 months", 12 to "Yearly", null to "One-off",
 )
 
-/** Adds a bill, income, card payment or SIP when [itemId] is null, otherwise edits that one. */
+/** Adds a bill, income, card payment, SIP or [subscription] when [itemId] is null, otherwise edits that one. */
 @Composable
-fun RecurringForm(app: HearthApp, itemId: String?, start: EntryStart, onEntry: (String) -> Unit, onDone: () -> Unit) {
+fun RecurringForm(
+    app: HearthApp, itemId: String?, start: EntryStart, onEntry: (String) -> Unit, onDone: () -> Unit, subscription: Boolean = false,
+) {
     val data = moneyData(app) ?: return
     val existing = data.recurring.find { it.id == itemId }
     when {
@@ -63,13 +65,14 @@ fun RecurringForm(app: HearthApp, itemId: String?, start: EntryStart, onEntry: (
             PageHeader("New repeating item", onBack = onDone)
             Hint("Add an account first, under Money › Accounts.")
         }
-        else -> RecurringFields(app, data, existing, start, onEntry, onDone)
+        else -> RecurringFields(app, data, existing, start, onEntry, onDone, subscription)
     }
 }
 
 @Composable
 private fun RecurringFields(
     app: HearthApp, data: MoneyData, existing: Recurring?, start: EntryStart, onEntry: (String) -> Unit, onDone: () -> Unit,
+    subscription: Boolean,
 ) {
     val saving = rememberSaving(app)
     val open = data.accounts.filter { !it.archived }
@@ -87,7 +90,8 @@ private fun RecurringFields(
     var everyMonths by rememberSaveable { mutableStateOf(if (existing == null) 1 else existing.everyMonths) }
     var endsOn by rememberSaveable { mutableStateOf(existing?.endsOn) }
     var remindDays by rememberSaveable { mutableStateOf(existing?.remindDays ?: 3) }
-    var autopay by rememberSaveable { mutableStateOf(existing?.autopay ?: false) }
+    var autopay by rememberSaveable { mutableStateOf(existing?.autopay ?: subscription) }
+    var isSubscription by rememberSaveable { mutableStateOf(existing?.isSubscription ?: subscription) }
     var active by rememberSaveable { mutableStateOf(existing?.active ?: true) }
     var tags by rememberSaveable { mutableStateOf(existing?.tags ?: emptyList()) }
     var typedTag by rememberSaveable { mutableStateOf("") }
@@ -111,6 +115,7 @@ private fun RecurringFields(
             endsOn = endsOn.takeIf { everyMonths != null },
             remindDays = remindDays,
             autopay = autopay,
+            isSubscription = isSubscription && type == EntryType.EXPENSE && everyMonths != null,
             active = active,
             tags = allTags(tags, typedTag),
             link = link,
@@ -120,8 +125,8 @@ private fun RecurringFields(
     }
 
     FormPage(
-        existing?.name ?: "New repeating item", onClose = onDone,
-        subtitle = if (existing?.active == false) "Paused" else null,
+        existing?.name ?: if (subscription) "New subscription" else "New repeating item", onClose = onDone,
+        subtitle = if (existing?.active == false) (if (existing.isSubscription) "Cancelled" else "Paused") else null,
         after = { if (existing != null) History(data, existing, onEntry) },
         buttons = {
             FormButtons(
@@ -134,16 +139,18 @@ private fun RecurringFields(
             )
         },
     ) {
-        Segmented(kinds, type, onSelect = {
-            if (it != type) categoryId = null
-            type = it
-        })
+        if (!subscription && existing?.isSubscription != true) {
+            Segmented(kinds, type, onSelect = {
+                if (it != type) categoryId = null
+                type = it
+            })
+        }
         Field("Name") {
             val example = when (type) {
                 EntryType.INCOME -> "e.g. Salary"
                 EntryType.INVEST -> "e.g. Flexi cap SIP"
                 EntryType.TRANSFER -> "e.g. Home loan EMI"
-                else -> "e.g. Rent"
+                else -> if (isSubscription) "e.g. Netflix" else "e.g. Rent"
             }
             TextInput(name, { name = it }, example)
         }
@@ -168,7 +175,7 @@ private fun RecurringFields(
             }
         }
         Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-            Field("First due", Modifier.weight(1f), hint = "Its day of the month repeats.") { DateInput(firstDue, { firstDue = it }) }
+            Field(if (isSubscription) "Next renewal" else "First due", Modifier.weight(1f), hint = "Its day of the month repeats.") { DateInput(firstDue, { firstDue = it }) }
             Field("Repeats", Modifier.weight(1f)) { SelectBox(repeats, everyMonths, { everyMonths = it }) }
         }
         Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
@@ -180,28 +187,31 @@ private fun RecurringFields(
                 SelectBox(days.map { it to if (it == 0) "On the day" else if (it == 1) "1 day" else "$it days" }, remindDays, { remindDays = it })
             }
         }
+        if (type == EntryType.EXPENSE && everyMonths != null) {
+            CheckLine("It's a subscription", isSubscription, { isSubscription = it }, hint = "Netflix, a gym, cloud storage: it also shows under Subscriptions.")
+        }
         CheckLine(
             "Autopay or auto-debit", autopay, { autopay = it },
             hint = "Hearth enters it on the due date as \"to confirm\", so balances stay right and a failed debit still shows.",
         )
         Field("Tags") { TagInput(tags, typedTag, { typedTag = it }, { tags = it }, data.tags) }
-        Field("Where to pay", hint = "The bank or biller's page.") {
+        Field(if (isSubscription) "Where to manage or cancel it" else "Where to pay", hint = if (isSubscription) "Its account page." else "The bank or biller's page.") {
             TextInput(link, { link = it }, "https://", KeyboardOptions(keyboardType = KeyboardType.Uri))
         }
         Field("Notes", hint = "Consumer number, and so on.") { TextInput(notes, { notes = it }) }
         if (existing != null) {
-            Field("Status") { Segmented(listOf(true to "Active", false to "Paused"), active, { active = it }) }
+            Field("Status") { Segmented(listOf(true to "Active", false to if (isSubscription) "Cancelled" else "Paused"), active, { active = it }) }
         }
         if (existing != null) {
             OpenLink(app, "Add to Google Calendar", recurringCalendarUrl(existing))
-            existing.link?.let { OpenLink(app, "Open the payment page", it) }
+            existing.link?.let { OpenLink(app, if (isSubscription) "Manage or cancel" else "Open the payment page", it) }
         }
     }
 }
 
 /** Opens a link in another app. Hearth itself never goes online. */
 @Composable
-private fun OpenLink(app: HearthApp, label: String, url: String) {
+fun OpenLink(app: HearthApp, label: String, url: String) {
     val context = LocalContext.current
     SecondaryButton(
         label,
