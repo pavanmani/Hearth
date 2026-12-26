@@ -39,23 +39,31 @@ val Clay = Color(0xFFC9653F) // only in food drawings
 val Chili = Color(0xFFAA2B24)
 val ChiliSoft = Color(0xFFFEDCD3)
 
-/** Instrument Sans is a variable font: one file that holds every weight from 400 to 700. */
+// Both fonts are variable: one file holds every weight, and the settings pick one out of it.
+
 @OptIn(ExperimentalTextApi::class)
-private fun instrumentSans(weight: FontWeight) = Font(
-    R.font.instrument_sans,
-    weight = weight,
-    variationSettings = FontVariation.Settings(FontVariation.weight(weight.weight)),
-)
+private fun figtree(weight: FontWeight) =
+    Font(R.font.figtree, weight, variationSettings = FontVariation.Settings(FontVariation.weight(weight.weight)))
 
+/** Figtree, for everything you read. */
 val Sans = FontFamily(
-    instrumentSans(FontWeight.Normal),
-    instrumentSans(FontWeight.Medium),
-    instrumentSans(FontWeight.SemiBold),
-    instrumentSans(FontWeight.Bold),
+    figtree(FontWeight.Normal),
+    figtree(FontWeight.Medium),
+    figtree(FontWeight.SemiBold),
+    figtree(FontWeight.Bold),
 )
 
-/** For titles and big numbers. */
-val Display = Sans
+/**
+ * Bricolage Grotesque, for titles and big numbers. "opsz" is the size the letters are drawn for:
+ * at larger sizes this font gets tighter and has more character.
+ */
+@OptIn(ExperimentalTextApi::class)
+val Display = FontFamily(
+    Font(
+        R.font.bricolage_grotesque, FontWeight.Bold,
+        variationSettings = FontVariation.Settings(FontVariation.weight(700), FontVariation.Setting("opsz", 30f)),
+    ),
+)
 
 private val colors = lightColorScheme(
     primary = Leaf,
