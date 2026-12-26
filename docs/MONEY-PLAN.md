@@ -199,7 +199,7 @@ CHECKs stay in `HearthDb` as the last line of defence. **`Validation.cs` enforce
 
 ## Notes and risks
 
-- The database and its backups now hold financial data. The HANDOFF items on the off-server backup and the LAN/header checks are still unconfirmed: raise them.
+- The database and its backups now hold financial data. Keep a copy of the backups off the server, and do the access checks in `deploy/SERVER-SETUP.md`.
 - Push goes through Google's push service. The payload is encrypted end to end, and only the server's outbound request leaves the tailnet. The notification text (the day's total) shows on the lock screen unless Android hides notification content.
 - A native app later can reuse these endpoints through the OpenAPI document. On a phone running Tailscale, `tailscale serve` still adds the login header, so no auth change is needed then.
 

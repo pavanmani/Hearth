@@ -4,17 +4,17 @@ Notes for picking up the work in a new session. Last updated 26 December 2026.
 
 **There are now two apps.** The native Android app in `android/` is the one being worked on. Read [android/README.md](android/README.md) for what it does, how to build and release it, and how its code is arranged. The rest of this file is about the web app and its API, last changed on 20 December 2026.
 
-## The Android app: decisions the user made (keep these)
+## The Android app: decisions to keep
 
 - Kotlin, a real native app, with all data on the phone and no internet permission. Sync with the server and a sign-in come later: the tables are prepared for it, but don't build it yet.
-- It started with fresh data. Work on it must not change the web app, the backend or the server.
-- The user is learning mobile development, so keep the code simple and explain it.
+- It is separate from the web app. Work on it must not change the web app, the backend or the server.
+- Keep the code simple and explain what isn't obvious.
 - Its rules live in Kotlin on the phone. This is a deliberate exception to the server-first rule under Conventions.
 - **Look:** green main colour and the existing logo; each page has its own colour from one family (Money is soft purple; no pink for Notes, no purple for Tracker); a white floating menu with icons only and Money in the middle; Bricolage Grotesque for titles and Figtree for text. Today leads with bills and reminders.
 - **Goals:** Hearth suggests the monthly amount and the user confirms it. It never sets money aside by itself.
 - **Widget:** amounts are hidden unless turned on in Settings.
 - **Calendar:** it uses the calendar already on the phone, not a Google sign-in. Only reminders are copied to it, not bills.
-- **Status:** version 0.4.0 is on the user's Galaxy S23 (26 December 2026).
+- **Status:** version 0.4.0 is [released](https://github.com/pavanmani/Hearth/releases) (26 December 2026).
 
 ## What Hearth is
 
@@ -29,19 +29,19 @@ A personal, phone-first planner (PWA) for one user. The long-term idea is one pl
 | **Notes** (`/notes`) | Quick notes and dated reminders (optional time), pinning, done state, and an **Add to Google Calendar** link. |
 | **Settings** (`/settings`) | Lunch protein goal (25 g), no-repeat window (10 days), default egg weekdays, and the nightly money reminder (on/off, time, enable on this phone, test). |
 
-## Decisions the user made (keep these)
+## Decisions to keep
 
-- **Diet:** vegetarian plus eggs. An **egg day** allows veg and egg dishes; a **veg day** (the default) allows only vegetarian dishes. Each date can be switched individually, and Settings has default egg weekdays.
-- **Meals:** lunch only for now, because the user cooks it themselves. One main dish plus optional sides (omelette, boiled eggs, curd…) to reach protein goals. **Suggestions must not repeat dishes.**
-- **Food taste:** likes almost everything **except bitter gourd (kakarakaya/karela). Never suggest or seed it.** Starter recipes lean Andhra/Telangana and South Indian.
-- **Tracker:** each habit is either a checkbox or a timed activity, the user's choice per habit.
-- **Reminders:** shown in the app (Today screen) plus a manual "Add to Google Calendar" link. The user doesn't check Google Calendar much, so its notifications do the alerting.
-- **Hosting and storage (changed 20 Dec 2026):** self-hosted on the user's own Ubuntu server, reachable **only over Tailscale**. An ASP.NET Core API (.NET 10) with **EF Core and SQLite** stores the data and also serves the built app. It runs in **Docker** (one container, Compose; the user already had Docker on the server), with `tailscale serve` on the host. EF was chosen so a later move to PostgreSQL (or another SQL server) is a provider swap, not a rewrite. Supabase and Vercel were dropped before they were ever used.
+- **Egg days:** an **egg day** allows veg and egg dishes; a **veg day** (the default) allows only vegetarian dishes. Each date can be switched individually, and Settings has default egg weekdays.
+- **Meals:** lunch only for now. One main dish plus optional sides (omelette, boiled eggs, curd…) to reach protein goals. **Suggestions must not repeat dishes.**
+- **Starter recipes** are vegetarian and egg dishes, mostly Andhra/Telangana and South Indian, and never include bitter gourd.
+- **Tracker:** each habit is either a checkbox or a timed activity, chosen per habit.
+- **Reminders:** shown in the app (Today screen) plus a manual "Add to Google Calendar" link, whose notifications do the alerting.
+- **Hosting and storage (changed 20 Dec 2026):** self-hosted on your own Ubuntu server, reachable **only over Tailscale**. An ASP.NET Core API (.NET 10) with **EF Core and SQLite** stores the data and also serves the built app. It runs in **Docker** (one container, Compose), with `tailscale serve` on the host. EF was chosen so a later move to PostgreSQL (or another SQL server) is a provider swap, not a rewrite. Supabase and Vercel were dropped before they were ever used.
 - **No login screen:** single user, and Tailscale is the access layer. The API checks the `Tailscale-User-Login` header that `tailscale serve` adds against `Auth:AllowedLogins`. If the app is ever shared or exposed beyond the tailnet, add ASP.NET cookie auth or Identity instead.
 - **Demo mode stays:** `VITE_DEMO=true` keeps data in the browser with no API, handy for UI work.
 - **Repo layout:** `frontend/` (React) and `backend/` (.NET), plus `deploy/`.
 - **Platform:** web app first, installed to the phone home screen as a PWA. The native Android app followed on 26 Dec 2026, as its own app and not a wrapper.
-- **Name:** **Hearth**. The user may rename it, so the name lives only in `src/config/brand.ts`. Never hard-code the app name anywhere else.
+- **Name:** **Hearth**. It may be renamed, so the name lives only in `src/config/brand.ts`. Never hard-code the app name anywhere else.
 
 ## Stack
 
@@ -123,25 +123,20 @@ deploy/                  deploy.sh (build, start, health check, rollback), backu
 - A self-contained `dotnet publish` run in Production mode: health OK, 401 without or with a wrong Tailscale login, 200 for the allowed one, and the app shell is served.
 - Earlier (v1): every screen clicked through at 375×812 in demo mode.
 - Docker images tested on the dev machine with the same settings as `compose.yaml`: port on 127.0.0.1 only (unreachable via the LAN IP), runs as uid 1654, 401/200 auth, data survives a restart, the backup job and the README restore steps work.
-- **Running in production (20 Dec 2026):** the user set it up on their Ubuntu server with Docker following `deploy/SERVER-SETUP.md`, and reports it working.
-- Code is on GitHub at `pavanmani/Hearth`, branch `master` (remote `origin`). The branch has rules (pull requests, locked) that the user's account bypasses on push; ask before pushing straight to `master`.
+- Code is on GitHub at `pavanmani/Hearth`. `master` is protected: changes go through a pull request, and only the owner can merge.
 
-**Money module (built 20 Dec 2026, on `master`; ask the user whether it is deployed)**
+**Money module (built 20 Dec 2026, on `master`)**
 - `backend: dotnet test`: 70 tests pass (the 19 earlier ones, plus unit tests for schedule, ledger, reports, autopost and validation, Money API tests, push tests, and the RFC 8291 test vector).
 - `frontend: npm test`: 24 pass. `npm run build` passes, and `dist/sw.js` imports `push-sw.js`.
 - Manual pass at 375×812 against a local API: accounts with opening balances, a card spend, the card bill paid at its statement amount, salary autopost then confirm, pay then undo, a varying bill, loan and bank reconcile (loan interest goes to Fees › Loan interest), category drill-down and tags, the holding page, Today's Money block, Settings. No console errors.
-- **Still to do:** generate the VAPID keys on the server (`deploy/SERVER-SETUP.md` step 12), deploy, then on the Android phone: install, enable, send a test, set the time a few minutes ahead and check it arrives once and opens Money, restart the container and check it doesn't send again.
-
-**Not done or not verified**
-- **Ask the user whether these setup checks were done** (steps 9 and 11 of `deploy/SERVER-SETUP.md`): the LAN-IP request failing, the fake `Tailscale-User-Login` header not getting through `tailscale serve`, the nightly backup cron, and an off-server copy of `~/hearth/backups`.
-- The user mentioned an earlier chat about their meal preferences, but it wasn't in any Claude Code transcript (probably a claude.ai chat). If they paste it, update `frontend/src/data/starterRecipes.ts`.
+- **After deploying it:** generate the VAPID keys on the server (`deploy/SERVER-SETUP.md` step 12), then on the phone: install, enable, send a test, set the time a few minutes ahead and check it arrives once and opens Money, restart the container and check it doesn't send again.
 
 ## Next steps (in order)
 
-These are for the web app. For the Android app, wait for the user's feedback on 0.4.0.
+These are for the web app.
 
 1. **Ship the Money module:** deploy with VAPID keys, and do the phone check above. The plan and the ways the build differs from it are in [docs/MONEY-PLAN.md](docs/MONEY-PLAN.md). **Wishlist and savings goals** are Phase 2 (sketched at the end of that plan), after Money ships.
-2. **Other features the user has asked about, roughly in priority order:**
+2. **Other features, roughly in priority order:**
    - **Calendar connection:** two-way Google Calendar sync. The .NET backend can do the Google OAuth flow and hold the tokens server-side.
    - Instagram recipe import (for now the reel link can be pasted into the recipe's link field).
    - Push for note reminders (the push plumbing exists now), breakfast/dinner slots (the `slot` column exists; widen its CHECK constraint).
@@ -164,14 +159,14 @@ npm test && npm run build
 ```
 
 - Schema change: edit the entity/`HearthDb`, then from `backend/`: `dotnet ef migrations add <Name> --project Hearth.Api --output-dir Data/Migrations/Sqlite`. Migrations apply on startup.
-- On this dev machine the SDK was installed with `dotnet-install.sh` into `~/.dotnet` (not on PATH by default: `export PATH=$HOME/.dotnet:$PATH`).
+- If you install the SDK with `dotnet-install.sh`, it goes into `~/.dotnet`, which isn't on PATH by default: `export PATH=$HOME/.dotnet:$PATH`.
 - `.gitattributes` forces LF line endings, so files look the same on Windows and Linux.
 - `.claude/launch.json` defines `hearth-web` (Vite on 5173) and `hearth-api` (the API on 5080) for Claude's browser preview.
 
 ## Shipping a change to the server
 
-1. Commit and push (ask the user first).
-2. The user runs on the server: `cd ~/hearth && docker compose run --rm backup && git pull && deploy/deploy.sh`. EF migrations apply when the container starts.
+1. Merge it into `master`.
+2. On the server: `cd ~/hearth && docker compose run --rm backup && git pull && deploy/deploy.sh`. EF migrations apply when the container starts.
 3. If it misbehaves: `deploy/deploy.sh rollback` (the image only; a migration that already ran stays, so restore the backup too if the schema changed: README → Backups).
 
 ## Conventions
@@ -179,6 +174,6 @@ npm test && npm run build
 - Mobile first: build at 375 px wide and keep tap targets at least 44 px.
 - Visual style: banana-leaf green `leaf #1f4d3a`, turmeric `#e8a317`, yolk tint `#fbefc9` for egg days, chili red `#b23f28` for overdue/errors, background `paper #f2f4ef`. Tokens are in `src/index.css` (`@theme`). Dish names and page titles use Young Serif. Lists use grouped white panels (`Panel`) with hairline rows. The egg-day switch is the one bold element.
 - UI copy: plain, sentence case, buttons that say exactly what they do.
-- **Server-first (user's rule since 20 Dec 2026):** new features keep their logic in the .NET API as pure, unit-tested C# classes behind domain endpoints, because Hearth may become a native Android/iOS app. The web app displays and collects data; only display helpers (formatting, input parsing) live in TypeScript. Older modules still keep rules in pure, tested TS modules (`suggest.ts`, `streaks.ts`, `group.ts`, `gcal.ts`) until they move.
+- **Server-first (web app and API, since 20 Dec 2026):** new features keep their logic in the .NET API as pure, unit-tested C# classes behind domain endpoints, because Hearth may become a native Android/iOS app. The web app displays and collects data; only display helpers (formatting, input parsing) live in TypeScript. Older modules still keep rules in pure, tested TS modules (`suggest.ts`, `streaks.ts`, `group.ts`, `gcal.ts`) until they move.
 - New tables: an entity in `Data/Entities.cs`, a `DbSet` and its keys/constraints in `HearthDb`, a `TableSpec` in `TableEndpoints.MapTables`, an EF migration and API tests; then a type in `lib/types.ts` and an entry in `Tables` and `db`.
 - Keep the EF model provider-neutral: no raw SQL beyond portable CHECK constraints, app-generated ids, no SQLite-only functions.
