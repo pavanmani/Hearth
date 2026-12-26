@@ -1,5 +1,17 @@
 package com.pavanmani.hearth.ui
 
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.EnterExitState
+import androidx.compose.animation.EnterTransition
+import androidx.compose.animation.ExitTransition
+import androidx.compose.animation.core.LinearOutSlowInEasing
+import androidx.compose.animation.core.animateDp
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.scaleOut
+import androidx.compose.animation.slideInVertically
+import androidx.compose.animation.slideOutVertically
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Row
@@ -10,6 +22,7 @@ import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.Snackbar
@@ -26,6 +39,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.Lifecycle
@@ -144,7 +158,12 @@ fun HearthUi(app: HearthApp) {
         else if (error == null) Text("Loading…", Modifier.statusBarsPadding().padding(24.dp), color = Muted)
 
         val inForm = forms.any { current?.destination?.hasRoute(it) == true }
-        if (ready && !inForm) {
+        AnimatedVisibility(
+            visible = ready && !inForm,
+            modifier = Modifier.align(Alignment.BottomCenter),
+            enter = fadeIn(tween(FADE)) + slideInVertically { it / 2 },
+            exit = fadeOut(tween(FADE)) + slideOutVertically { it / 2 },
+        ) {
             FloatingMenu(
                 menu,
                 isSelected = { item -> current?.destination?.hierarchy?.any { it.hasRoute(item.route::class) } == true },
@@ -154,7 +173,6 @@ fun HearthUi(app: HearthApp) {
                     val wentHome = inside && navController.popBackStack(item.home, inclusive = false)
                     if (!wentHome) navController.openTab(item.route)
                 },
-                Modifier.align(Alignment.BottomCenter),
             )
         }
         SnackbarHost(snackbar, Modifier.align(Alignment.BottomCenter).imePadding().navigationBarsPadding().padding(start = 8.dp, end = 8.dp, bottom = 84.dp)) {
@@ -163,6 +181,10 @@ fun HearthUi(app: HearthApp) {
         error?.let { ErrorBanner(it, onDismiss = { app.error.value = null }) }
     }
 }
+
+/** Animation lengths, in thousandths of a second. */
+private const val FADE = 180
+private const val SWIPE = 400
 
 private val MessageColor = Color(0xFF17352B)
 
@@ -196,7 +218,20 @@ private fun Screens(app: HearthApp, navController: NavHostController) {
         app.openMoney.value = false
     }
 
-    NavHost(navController, startDestination = TodayTab) {
+    NavHost(
+        navController, startDestination = TodayTab,
+        // Opening a page: it fades in on top of the old one, which stays still underneath.
+        enterTransition = { fadeIn(tween(FADE)) },
+        exitTransition = { ExitTransition.KeepUntilTransitionsFinished },
+        // Going back with a button: the page fades away and the one below is already there.
+        popEnterTransition = { EnterTransition.None },
+        popExitTransition = { fadeOut(tween(FADE)) },
+        // Swiping back: the page shrinks a little as your finger moves, and fades only near the end.
+        predictivePopEnterTransition = { EnterTransition.None },
+        predictivePopExitTransition = {
+            scaleOut(tween(SWIPE, easing = LinearOutSlowInEasing), targetScale = 0.88f) + fadeOut(tween(FADE, delayMillis = SWIPE - FADE))
+        },
+    ) {
         navigation<TodayTab>(startDestination = TodayHome) {
             page<TodayHome>(TodayStyle) {
                 TodayScreen(
@@ -299,10 +334,21 @@ private fun NavHostController.openTab(tab: Any) = navigate(tab) {
     launchSingleTop = true
 }
 
-/** Adds a screen that is drawn in its section's colours. */
+/** Adds a screen that is drawn in its section's colours. Its corners turn round while it leaves, like a card. */
 private inline fun <reified T : Any> NavGraphBuilder.page(style: PageStyle, noinline content: @Composable (NavBackStackEntry) -> Unit) {
     composable<T> { entry ->
-        CompositionLocalProvider(LocalPage provides style) { content(entry) }
+        val corner by transition.animateDp({ tween(FADE) }, label = "corner") { if (it == EnterExitState.PostExit) 32.dp else 0.dp }
+        Box(
+            Modifier
+                .fillMaxSize()
+                .graphicsLayer {
+                    clip = corner > 0.dp
+                    shape = RoundedCornerShape(corner)
+                }
+                .background(Paper),
+        ) {
+            CompositionLocalProvider(LocalPage provides style) { content(entry) }
+        }
     }
 }
 

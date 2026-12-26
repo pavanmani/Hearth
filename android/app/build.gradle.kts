@@ -25,8 +25,8 @@ android {
         minSdk = 33
         // The Android version whose behaviour we have tested against (the emulator is 36).
         targetSdk = 36
-        versionCode = 3
-        versionName = "0.3.0"
+        versionCode = 4
+        versionName = "0.3.1"
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
 
@@ -43,6 +43,10 @@ android {
 
     buildTypes {
         release {
+            // R8 removes unused code and speeds up the rest, which keeps animations smooth.
+            isMinifyEnabled = true
+            isShrinkResources = true
+            proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"))
             signingConfig = signingConfigs.findByName("release")
         }
         debug {
