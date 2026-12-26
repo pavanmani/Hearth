@@ -16,7 +16,6 @@ import com.pavanmani.hearth.MainActivity
 import com.pavanmani.hearth.R
 import com.pavanmani.hearth.data.startsOn
 import com.pavanmani.hearth.model.Note
-import com.pavanmani.hearth.notes.finish
 import com.pavanmani.hearth.rules.DEFAULT_MONEY_REMINDER_TIME
 import com.pavanmani.hearth.rules.isMoneyReminderDue
 import com.pavanmani.hearth.rules.moneyReminderText
@@ -30,7 +29,6 @@ import java.time.LocalTime
 import java.time.ZoneId
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.first
-import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 

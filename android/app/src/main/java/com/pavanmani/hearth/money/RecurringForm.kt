@@ -43,7 +43,6 @@ import com.pavanmani.hearth.ui.Surface
 import com.pavanmani.hearth.ui.TextInput
 import com.pavanmani.hearth.ui.format
 import java.time.LocalDate
-import kotlinx.coroutines.flow.map
 
 private val kinds = listOf(
     EntryType.EXPENSE to "Bill", EntryType.INCOME to "Income", EntryType.TRANSFER to "Card/loan", EntryType.INVEST to "SIP",

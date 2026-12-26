@@ -19,7 +19,6 @@ import com.pavanmani.hearth.rules.weekday
 import java.time.LocalDate
 import java.time.temporal.ChronoUnit
 import kotlin.math.abs
-import kotlinx.coroutines.flow.map
 
 val Category.label: String
     get() = when (this) {

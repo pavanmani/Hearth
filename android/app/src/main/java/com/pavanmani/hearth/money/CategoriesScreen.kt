@@ -40,7 +40,6 @@ import com.pavanmani.hearth.ui.Segmented
 import com.pavanmani.hearth.ui.SelectBox
 import com.pavanmani.hearth.ui.Sheet
 import com.pavanmani.hearth.ui.TextInput
-import kotlinx.coroutines.flow.map
 
 @Composable
 fun CategoriesScreen(app: HearthApp, onBack: () -> Unit) {

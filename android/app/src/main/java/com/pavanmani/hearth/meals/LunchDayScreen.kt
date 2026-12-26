@@ -60,7 +60,6 @@ import com.pavanmani.hearth.ui.Yolk
 import com.pavanmani.hearth.ui.format
 import java.time.LocalDate
 import kotlin.math.abs
-import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
 
 /** Plan one day's lunch: egg or veg day, the main dish and the sides. Every tap saves at once. */

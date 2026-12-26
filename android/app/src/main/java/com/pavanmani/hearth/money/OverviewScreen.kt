@@ -73,7 +73,6 @@ import com.pavanmani.hearth.ui.Segmented
 import com.pavanmani.hearth.ui.Surface
 import com.pavanmani.hearth.ui.format
 import java.time.YearMonth
-import kotlinx.coroutines.flow.map
 
 /** Money's first screen: what you have, what needs you, and where this month's money went. */
 @Composable

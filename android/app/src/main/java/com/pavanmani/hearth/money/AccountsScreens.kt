@@ -59,7 +59,6 @@ import com.pavanmani.hearth.ui.format
 import java.time.LocalDate
 import java.time.YearMonth
 import kotlin.math.abs
-import kotlinx.coroutines.flow.map
 
 private val groups = listOf(
     "Bank and cash" to listOf(AccountKind.BANK, AccountKind.CASH, AccountKind.WALLET),

@@ -64,7 +64,6 @@ import com.pavanmani.hearth.ui.Segmented
 import com.pavanmani.hearth.ui.Sheet
 import com.pavanmani.hearth.ui.TextInput
 import java.time.LocalDate
-import kotlinx.coroutines.flow.map
 
 /** What a new entry starts with, for example when you tap "Invest" on a fund. */
 data class EntryStart(

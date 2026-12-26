@@ -44,7 +44,7 @@ fun NotificationPrompt(needed: Boolean) {
     if (allowed || !needed) return
     Panel(Modifier.padding(start = 20.dp, end = 20.dp, bottom = 20.dp)) {
         Row(Modifier.padding(start = 16.dp), verticalAlignment = Alignment.CenterVertically) {
-            Text("Notifications are off, so reminders can't alert you.", Modifier.weight(1f), color = Ink)
+            Text("Notifications are off, so reminders can't alert you.", Modifier.weight(1f).padding(vertical = 12.dp), color = Ink)
             TextButton({ ask.launch(Manifest.permission.POST_NOTIFICATIONS) }) { Text("Turn on") }
         }
     }

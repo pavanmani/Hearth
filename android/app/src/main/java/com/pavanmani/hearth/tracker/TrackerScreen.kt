@@ -74,7 +74,6 @@ import com.pavanmani.hearth.ui.Yolk
 import com.pavanmani.hearth.ui.format
 import com.pavanmani.hearth.ui.rememberToday
 import java.time.LocalDate
-import kotlinx.coroutines.flow.map
 
 /** "#1f4d3a" as a colour Compose can draw. */
 fun hexColor(hex: String): Color = Color(hex.toColorInt())
