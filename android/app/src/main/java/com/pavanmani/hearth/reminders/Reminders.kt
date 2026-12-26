@@ -14,11 +14,20 @@ import androidx.core.content.edit
 import com.pavanmani.hearth.HearthApp
 import com.pavanmani.hearth.MainActivity
 import com.pavanmani.hearth.R
+import com.pavanmani.hearth.data.startsOn
 import com.pavanmani.hearth.model.Note
+import com.pavanmani.hearth.rules.DEFAULT_MONEY_REMINDER_TIME
+import com.pavanmani.hearth.rules.isMoneyReminderDue
+import com.pavanmani.hearth.rules.moneyReminderText
+import com.pavanmani.hearth.rules.nextMoneyReminder
 import com.pavanmani.hearth.rules.nextReminder
+import com.pavanmani.hearth.rules.occurrences
 import com.pavanmani.hearth.rules.remindersDue
 import java.time.Instant
+import java.time.LocalDate
+import java.time.LocalTime
 import java.time.ZoneId
+import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
@@ -27,9 +36,11 @@ private const val CHANNEL = "reminders"
 private const val LAST_CHECK = "last_check"
 private const val ACTION_DONE = "com.pavanmani.hearth.DONE"
 private const val NOTE_ID = "note_id"
+private const val MONEY_CHANNEL = "money"
+private const val MONEY_TIME = "money_time"
 
 /**
- * Shows notes as notifications when they come due.
+ * Shows notes as notifications when they come due, and a nightly reminder to log the day's money.
  *
  * Android's alarm clock wakes the app at the right moment, even when it is closed. We only ever set
  * one alarm, for the next reminder; when it goes off we show what is due and set the following one.
@@ -45,9 +56,26 @@ class Reminders(private val app: HearthApp) {
         val channel = NotificationChannel(CHANNEL, "Reminders", NotificationManager.IMPORTANCE_HIGH)
         channel.description = "Notes with a date"
         notifications.createNotificationChannel(channel)
+        val money = NotificationChannel(MONEY_CHANNEL, "Nightly money reminder", NotificationManager.IMPORTANCE_DEFAULT)
+        notifications.createNotificationChannel(money)
     }
 
-    /** Shows whatever came due since the last check, and sets the alarm for the next reminder. */
+    /** When the nightly money reminder goes off, or null when it's switched off. A setting of this phone, not part of your data. */
+    val moneyTime = MutableStateFlow(readMoneyTime())
+
+    private fun readMoneyTime(): LocalTime? {
+        val saved = preferences.getString(MONEY_TIME, null) ?: return DEFAULT_MONEY_REMINDER_TIME
+        return if (saved == "off") null else LocalTime.parse(saved)
+    }
+
+    suspend fun setMoneyTime(time: LocalTime?) {
+        check() // so a time that already passed today waits until tomorrow
+        preferences.edit { putString(MONEY_TIME, time?.toString() ?: "off") }
+        moneyTime.value = time
+        check()
+    }
+
+    /** Shows whatever came due since the last check, and sets the alarm for whichever reminder is next. */
     suspend fun check() = oneAtATime.withLock {
         val notes = app.store.notes.first()
         val now = Instant.now()
@@ -55,7 +83,11 @@ class Reminders(private val app: HearthApp) {
         // If the clock was moved back, start again from now.
         val since = Instant.ofEpochMilli(preferences.getLong(LAST_CHECK, now.toEpochMilli())).coerceAtMost(now)
 
+        // Nothing to remind you of until you have added an account.
+        val moneyAt = moneyTime.value.takeIf { app.store.money.accounts.first().isNotEmpty() }
+
         remindersDue(notes, since, now, zone).forEach(::show)
+        if (moneyAt != null && isMoneyReminderDue(moneyAt, since, now, zone)) showMoney(LocalDate.now())
         preferences.edit { putLong(LAST_CHECK, now.toEpochMilli()) }
 
         // Take away notifications for notes that were finished or deleted in the app.
@@ -68,7 +100,7 @@ class Reminders(private val app: HearthApp) {
         val alarm = PendingIntent.getBroadcast(
             app, 0, Intent(app, ReminderReceiver::class.java), PendingIntent.FLAG_IMMUTABLE,
         )
-        val next = nextReminder(notes, now, zone)
+        val next = listOfNotNull(nextReminder(notes, now, zone), moneyAt?.let { nextMoneyReminder(it, now, zone) }).minOrNull()
         if (next == null) {
             alarms.cancel(alarm)
         } else {
@@ -98,7 +130,34 @@ class Reminders(private val app: HearthApp) {
             .build()
         notifications.notify(note.id, 0, notification)
     }
+
+    private suspend fun showMoney(today: LocalDate) {
+        if (!canNotify(app)) return
+        val money = app.store.money
+        val entries = money.entries.first()
+        val tomorrow = today.plusDays(1)
+        val text = moneyReminderText(entries, occurrences(money.recurring.first(), entries, tomorrow, today, ::startsOn), today)
+        val open = PendingIntent.getActivity(
+            app, 1, // apart from the notes' request code
+            Intent(app, MainActivity::class.java).putExtra(OPEN_MONEY, true).addFlags(Intent.FLAG_ACTIVITY_SINGLE_TOP),
+            PendingIntent.FLAG_IMMUTABLE,
+        )
+        val notification = NotificationCompat.Builder(app, MONEY_CHANNEL)
+            .setSmallIcon(R.drawable.ic_wallet)
+            .setColor(app.getColor(R.color.leaf))
+            .setContentTitle("Settle today's money")
+            .setContentText(text)
+            .setStyle(NotificationCompat.BigTextStyle().bigText(text)) // shows long text in full
+            .setCategory(NotificationCompat.CATEGORY_REMINDER)
+            .setContentIntent(open)
+            .setAutoCancel(true)
+            .build()
+        notifications.notify(0, notification)
+    }
 }
+
+/** Set on the intent when the app should open on Money. */
+const val OPEN_MONEY = "open_money"
 
 /** False until you allow notifications, or if you turn them off in the phone's settings. */
 fun canNotify(context: Context): Boolean =
@@ -117,6 +176,7 @@ class ReminderReceiver : BroadcastReceiver() {
         app.change {
             try {
                 if (noteId != null) app.store.finishNote(noteId)
+                app.enterAutopay()
                 app.reminders.check()
             } finally {
                 pending.finish()

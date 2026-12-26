@@ -19,16 +19,12 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.LifecycleResumeEffect
-import com.pavanmani.hearth.model.Note
-import com.pavanmani.hearth.rules.nextReminder
 import com.pavanmani.hearth.ui.Ink
 import com.pavanmani.hearth.ui.Panel
-import java.time.Instant
-import java.time.ZoneId
 
-/** Offers to turn on notifications, but only when a reminder is waiting that couldn't be shown. */
+/** Offers to turn on notifications, but only when they are off and there is something to show. */
 @Composable
-fun NotificationPrompt(notes: List<Note>) {
+fun NotificationPrompt(needed: Boolean) {
     val context = LocalContext.current
     var allowed by remember { mutableStateOf(canNotify(context)) }
     LifecycleResumeEffect(Unit) {
@@ -44,7 +40,7 @@ fun NotificationPrompt(notes: List<Note>) {
             )
         }
     }
-    if (allowed || nextReminder(notes, Instant.now(), ZoneId.systemDefault()) == null) return
+    if (allowed || !needed) return
     Panel(Modifier.padding(start = 16.dp, end = 16.dp, bottom = 20.dp)) {
         Row(Modifier.padding(start = 16.dp), verticalAlignment = Alignment.CenterVertically) {
             Text("Notifications are off, so reminders can't alert you.", Modifier.weight(1f), color = Ink)

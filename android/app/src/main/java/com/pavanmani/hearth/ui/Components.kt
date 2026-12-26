@@ -29,6 +29,7 @@ import androidx.compose.material3.FilterChipDefaults
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.OutlinedTextFieldDefaults
@@ -100,6 +101,12 @@ fun PageHeader(
 }
 
 /** The main button of a screen, with an optional icon. */
+/** The quieter button, for the choice beside or below the main one. */
+@Composable
+fun SecondaryButton(label: String, onClick: () -> Unit, modifier: Modifier = Modifier, enabled: Boolean = true) {
+    OutlinedButton(onClick, modifier, enabled, colors = ButtonDefaults.outlinedButtonColors(containerColor = Surface)) { Text(label, color = Leaf) }
+}
+
 @Composable
 fun PrimaryButton(
     text: String,
@@ -171,10 +178,10 @@ fun ChoiceChip(label: String, selected: Boolean, onClick: () -> Unit) {
 }
 
 @Composable
-fun SearchBox(value: String, onChange: (String) -> Unit) {
+fun SearchBox(value: String, onChange: (String) -> Unit, placeholder: String = "Search recipes") {
     OutlinedTextField(
         value, onChange, Modifier.fillMaxWidth(),
-        placeholder = { Text("Search recipes") },
+        placeholder = { Text(placeholder) },
         leadingIcon = { Icon(painterResource(R.drawable.ic_search), null, Modifier.size(18.dp), tint = Muted) },
         singleLine = true, shape = InputShape, colors = inputColors(),
         keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),

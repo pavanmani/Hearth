@@ -37,6 +37,7 @@ import com.pavanmani.hearth.R
 import com.pavanmani.hearth.model.Note
 import com.pavanmani.hearth.reminders.NotificationPrompt
 import com.pavanmani.hearth.rules.groupNotes
+import com.pavanmani.hearth.rules.nextReminder
 import com.pavanmani.hearth.ui.Chili
 import com.pavanmani.hearth.ui.Ink
 import com.pavanmani.hearth.ui.InputShape
@@ -49,7 +50,9 @@ import com.pavanmani.hearth.ui.Turmeric
 import com.pavanmani.hearth.ui.format
 import com.pavanmani.hearth.ui.inputColors
 import com.pavanmani.hearth.ui.rememberToday
+import java.time.Instant
 import java.time.LocalDate
+import java.time.ZoneId
 
 /** @param onEdit opens the form for a note, or for a new one when the id is null. */
 @Composable
@@ -101,7 +104,7 @@ fun NotesScreen(app: HearthApp, onEdit: (String?) -> Unit) {
             },
         )
 
-        NotificationPrompt(notes)
+        NotificationPrompt(needed = nextReminder(notes, Instant.now(), ZoneId.systemDefault()) != null)
         if (groups.done.size == notes.size) {
             Text(
                 "Nothing here yet. Jot a note above, or add a dated reminder.",

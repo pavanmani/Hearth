@@ -30,6 +30,9 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.pavanmani.hearth.HearthApp
 import com.pavanmani.hearth.R
 import com.pavanmani.hearth.model.Profile
+import com.pavanmani.hearth.reminders.NotificationPrompt
+import com.pavanmani.hearth.rules.DEFAULT_MONEY_REMINDER_TIME
+import com.pavanmani.hearth.ui.CheckLine
 import com.pavanmani.hearth.ui.Chili
 import com.pavanmani.hearth.ui.EggText
 import com.pavanmani.hearth.ui.Field
@@ -40,11 +43,13 @@ import com.pavanmani.hearth.ui.PageHeader
 import com.pavanmani.hearth.ui.Panel
 import com.pavanmani.hearth.ui.PrimaryButton
 import com.pavanmani.hearth.ui.SectionTitle
+import com.pavanmani.hearth.ui.TimeInput
 import com.pavanmani.hearth.ui.WeekdayButtons
 import com.pavanmani.hearth.ui.Yolk
 import com.pavanmani.hearth.ui.format
 import com.pavanmani.hearth.ui.inputColors
 import java.time.LocalDate
+import java.time.LocalTime
 
 @Composable
 fun SettingsScreen(app: HearthApp, onBack: () -> Unit) {
@@ -57,6 +62,7 @@ fun SettingsScreen(app: HearthApp, onBack: () -> Unit) {
         PageHeader("Settings", onBack = onBack)
         // A restore changes the key, which makes the number boxes start again with the restored values.
         key(restores) { LunchSettings(profile, ::save) }
+        MoneyReminder(app)
         BackupSection(app)
     }
 }
@@ -106,6 +112,26 @@ private fun NumberSetting(label: String, hint: String, value: Int, max: Int, onC
             keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
         )
     }
+}
+
+@Composable
+private fun MoneyReminder(app: HearthApp) {
+    val time by app.reminders.moneyTime.collectAsStateWithLifecycle()
+    fun save(new: LocalTime?) = app.change { app.reminders.setMoneyTime(new) }
+    Column(Modifier.padding(start = 16.dp, end = 16.dp, bottom = 24.dp)) {
+        SectionTitle("Money reminder")
+        Panel {
+            Column(Modifier.padding(16.dp), Arrangement.spacedBy(12.dp)) {
+                CheckLine(
+                    "Remind me every night to log the day's money", time != null,
+                    onChange = { save(if (it) DEFAULT_MONEY_REMINDER_TIME else null) },
+                    hint = "It starts once you have added an account.",
+                )
+                if (time != null) Field("At") { TimeInput(time, enabled = true, onChange = ::save) }
+            }
+        }
+    }
+    NotificationPrompt(needed = time != null)
 }
 
 @Composable

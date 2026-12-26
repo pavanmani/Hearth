@@ -9,6 +9,7 @@ import com.pavanmani.hearth.data.BackupException
 import com.pavanmani.hearth.data.HearthDatabase
 import com.pavanmani.hearth.data.HearthStore
 import com.pavanmani.hearth.reminders.Reminders
+import com.pavanmani.hearth.rules.RuleException
 import java.io.IOException
 import java.time.LocalDate
 import kotlinx.coroutines.CancellationException
@@ -16,10 +17,14 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
 private const val LAST_EXPORT = "last_export"
+
+/** @param undo offers an Undo button that runs this. */
+class Message(val text: String, val undo: (suspend () -> Unit)? = null)
 
 /** Lives as long as the app does, longer than any screen. It owns the one connection to the data. */
 class HearthApp : Application() {
@@ -32,6 +37,12 @@ class HearthApp : Application() {
 
     /** A problem to show at the top of the screen, or null. */
     val error = MutableStateFlow<String?>(null)
+
+    /** A short message for the bottom of the screen, or null. */
+    val message = MutableStateFlow<Message?>(null)
+
+    /** True for a moment after the money reminder is tapped, until Money is on screen. */
+    val openMoney = MutableStateFlow(false)
 
     /** When this phone last exported a backup. Kept beside the database, because it isn't part of your data. */
     val lastExport by lazy { MutableStateFlow(readLastExport()) }
@@ -47,9 +58,14 @@ class HearthApp : Application() {
             store.setUpIfNew()
             ready.value = true
         }
-        // Runs now and again after every change to a note, so the alarm always matches the notes.
-        change { store.notes.collect { reminders.check() } }
+        // Runs now and again after every change to a note or account, so the alarm always matches them.
+        change { combine(store.notes, store.money.accounts) { _, _ -> }.collect { reminders.check() } }
+        // The same for autopay, so an item that is already due is entered as soon as you save it.
+        change { combine(store.money.recurring, store.money.entries) { _, _ -> }.collect { enterAutopay() } }
     }
+
+    /** Also runs whenever the app comes to the front, because the date may have changed. */
+    suspend fun enterAutopay() = store.money.enterAutopay(LocalDate.now())
 
     /** Writes a backup to the place you picked, which may be the phone's storage or an app like Drive. */
     fun exportTo(file: Uri) = change {
@@ -90,7 +106,7 @@ class HearthApp : Application() {
                 throw e
             } catch (e: Exception) {
                 Log.e("HearthApp", "Could not save", e)
-                error.value = if (e is BackupException) e.message else "Couldn't save: ${e.message}"
+                error.value = if (e is BackupException || e is RuleException) e.message else "Couldn't save: ${e.message}"
             }
         }
     }

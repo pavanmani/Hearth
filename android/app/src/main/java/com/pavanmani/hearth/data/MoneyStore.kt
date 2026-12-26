@@ -141,6 +141,12 @@ class MoneyStore(private val database: HearthDatabase) {
         dao.saveCategories(alsoArchived + tidy)
     }
 
+    /** Saves the order that a list of categories is now in. */
+    suspend fun saveOrder(categories: List<MoneyCategory>) {
+        val time = now()
+        dao.saveCategories(categories.mapIndexed { index, category -> category.copy(sortOrder = index + 1, updatedAt = time) })
+    }
+
     suspend fun delete(category: MoneyCategory): Removed = database.withWriteTransaction {
         val children = dao.allCategories().live().filter { it.parentId == category.id }
         val used = children.isNotEmpty() ||

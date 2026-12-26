@@ -34,11 +34,14 @@ import com.pavanmani.hearth.meals.LunchPlanner
 import com.pavanmani.hearth.meals.ProteinMeter
 import com.pavanmani.hearth.meals.lunchPlanner
 import com.pavanmani.hearth.meals.saveLunch
+import com.pavanmani.hearth.money.MoneyAttention
+import com.pavanmani.hearth.money.moneyData
 import com.pavanmani.hearth.notes.NoteRow
 import com.pavanmani.hearth.reminders.NotificationPrompt
 import com.pavanmani.hearth.rules.groupNotes
 import com.pavanmani.hearth.rules.isBackupDue
 import com.pavanmani.hearth.rules.isScheduledOn
+import com.pavanmani.hearth.rules.nextReminder
 import com.pavanmani.hearth.tracker.ActivityRow
 import com.pavanmani.hearth.ui.Ink
 import com.pavanmani.hearth.ui.LeafSoft
@@ -51,10 +54,11 @@ import com.pavanmani.hearth.ui.Serif
 import com.pavanmani.hearth.ui.Yolk
 import com.pavanmani.hearth.ui.format
 import com.pavanmani.hearth.ui.rememberToday
+import java.time.Instant
 import java.time.LocalDate
 import java.time.ZoneId
 
-/** The first screen: lunch, habits and reminders for today. */
+/** The first screen: lunch, bills that need you, habits and reminders for today. */
 @Composable
 fun TodayScreen(
     app: HearthApp,
@@ -64,6 +68,8 @@ fun TodayScreen(
     onEditNote: (String?) -> Unit,
     onAllHabits: () -> Unit,
     onAllNotes: () -> Unit,
+    onBill: (String) -> Unit,
+    onAllBills: () -> Unit,
 ) {
     val today = rememberToday()
     val planner = lunchPlanner(app) ?: return
@@ -81,6 +87,7 @@ fun TodayScreen(
         }
         BackupReminder(app, planner, today, onSettings)
         Lunch(app, planner, today, onOpen = { onLunch(today) })
+        moneyData(app)?.let { MoneyAttention(app, it, "Money", onOpen = onBill, onAll = onAllBills) }
         Habits(app, today, onEditActivity, onAllHabits)
         ComingUp(app, today, onEditNote, onAllNotes)
     }
@@ -166,7 +173,7 @@ private fun ComingUp(app: HearthApp, today: LocalDate, onEdit: (String?) -> Unit
     val soon = (groups.overdue + groups.today + groups.upcoming).take(8)
     val seeAll = @Composable { TextButton(onAll) { Text("All notes") } }
 
-    NotificationPrompt(loaded)
+    NotificationPrompt(needed = nextReminder(loaded, Instant.now(), ZoneId.systemDefault()) != null)
     if (soon.isEmpty()) {
         EmptySection("Coming up", "No reminders this week.", seeAll) {
             TextButton({ onEdit(null) }) { Text("Add one") }
