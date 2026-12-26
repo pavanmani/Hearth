@@ -220,7 +220,7 @@ fun ActivityRow(
                 )
             }
             if (isTimed) {
-                MinuteButtons(activity.name, canRemove = (log?.minutes ?: 0) > 0, showRemove = showWeek) { added ->
+                MinuteButtons(activity.name, canRemove = (log?.minutes ?: 0) > 0) { added ->
                     onChange { it.copy(minutes = (it.minutes + added).coerceAtLeast(0)) }
                 }
             } else {
@@ -234,13 +234,12 @@ fun ActivityRow(
     }
 }
 
+/** Adds or takes away 15 minutes, so a tap by mistake is easy to fix. */
 @Composable
-private fun MinuteButtons(name: String, canRemove: Boolean, showRemove: Boolean, onAdd: (Int) -> Unit) {
+private fun MinuteButtons(name: String, canRemove: Boolean, onAdd: (Int) -> Unit) {
     Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-        if (showRemove) {
-            SecondaryButton("−15", { onAdd(-15) }, Modifier.semantics { contentDescription = "Remove 15 minutes of $name" }, enabled = canRemove)
-        }
-        PrimaryButton(if (showRemove) "+15" else "+15 min", { onAdd(15) }, Modifier.semantics { contentDescription = "Add 15 minutes of $name" })
+        SecondaryButton("−15", { onAdd(-15) }, Modifier.semantics { contentDescription = "Remove 15 minutes of $name" }, enabled = canRemove)
+        PrimaryButton("+15", { onAdd(15) }, Modifier.semantics { contentDescription = "Add 15 minutes of $name" })
     }
 }
 
