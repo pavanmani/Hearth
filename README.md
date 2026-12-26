@@ -132,3 +132,9 @@ docs/                      plans for upcoming features
 - Push notifications for reminders
 - Breakfast and dinner slots (the database already supports more slots)
 - Sync between the Android app and the server
+
+## Licence
+
+Hearth is open source under the [MIT licence](LICENSE): you can use, change and share it, as long as you keep the copyright notice.
+
+The Android app also includes two fonts, Bricolage Grotesque and Figtree (SIL Open Font License), and Lucide icons (ISC). Their licences are in [android/app/src/main/assets/licenses](android/app/src/main/assets/licenses).
