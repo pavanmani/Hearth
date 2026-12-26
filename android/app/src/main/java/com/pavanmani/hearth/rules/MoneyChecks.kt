@@ -6,6 +6,7 @@ import com.pavanmani.hearth.model.CategoryKind
 import com.pavanmani.hearth.model.Entry
 import com.pavanmani.hearth.model.EntryStatus
 import com.pavanmani.hearth.model.EntryType
+import com.pavanmani.hearth.model.Goal
 import com.pavanmani.hearth.model.Holding
 import com.pavanmani.hearth.model.MoneyCategory
 import com.pavanmani.hearth.model.Recurring
@@ -145,11 +146,19 @@ fun checked(item: Recurring, at: PointsAt): Recurring {
     rule(item.amountPaise == null || item.amountPaise > 0, "Enter an amount above zero, or leave it empty if it varies.")
     rule(item.everyMonths == null || item.everyMonths in listOf(1, 2, 3, 6, 12), "Repeat every 1, 2, 3, 6 or 12 months.")
     rule(item.endsOn == null || item.endsOn >= item.firstDue, "The end date is before the first due date.")
+    rule(!item.isSubscription || (item.type == EntryType.EXPENSE && item.everyMonths != null), "A subscription is a bill that repeats.")
     rule(item.remindDays in 0..30, "Remind between 0 and 30 days before.")
     val link = optional(item.link)
     rule(link == null || isWebAddress(link), "The link must be a web address (https://…).")
     checkShape(item.type, at, newMoney = true)
     return item.copy(name = name(item.name), link = link, tags = tidyTags(item.tags), notes = optional(item.notes))
+}
+
+fun checked(goal: Goal): Goal {
+    rule(goal.targetPaise > 0, "Enter what it costs.")
+    val link = optional(goal.link)
+    rule(link == null || isWebAddress(link), "The link must be a web address (https://…).")
+    return goal.copy(name = name(goal.name), link = link, notes = optional(goal.notes))
 }
 
 private fun isWebAddress(text: String): Boolean = try {

@@ -8,17 +8,26 @@ import com.pavanmani.hearth.model.AccountKind
 import com.pavanmani.hearth.model.Entry
 import com.pavanmani.hearth.model.EntryStatus
 import com.pavanmani.hearth.model.EntryType
+import com.pavanmani.hearth.model.Goal
 import com.pavanmani.hearth.model.Holding
 import com.pavanmani.hearth.model.Recurring
 import com.pavanmani.hearth.rules.RuleException
 import com.pavanmani.hearth.rules.balance
+import com.pavanmani.hearth.rules.setAsideTotal
 import java.time.Instant
 import java.time.LocalDate
 import java.time.ZoneId
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.test.runTest
+import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.JsonArray
+import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.JsonPrimitive
+import kotlinx.serialization.json.jsonArray
+import kotlinx.serialization.json.jsonObject
 import org.junit.After
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Test
@@ -222,5 +231,55 @@ class MoneyStoreTest {
         // A version 1 file has no Money in it.
         store.restoreBackup(encodeBackup(decodeBackup(backup).copy(formatVersion = 1, money = null)))
         assertEquals(80_000_00, balanceOf(bank))
+    }
+
+    @Test
+    fun goalsHoldMoneyUntilTheyAreBought() = runTest {
+        setUp()
+        val phone = Goal(name = " Phone ", targetPaise = 50_000_00, targetDate = LocalDate.of(2027, 7, 1))
+        money.save(phone)
+        assertEquals("Phone", money.goals.first().single().name)
+        refused { money.save(phone.copy(targetPaise = 0)) }
+
+        val first = money.setAside(phone, 5_000_00, today)
+        money.setAside(phone, -1_000_00, today)
+        refused { money.setAside(phone, -4_500_00, today) }
+        refused { money.delete(first) } // part of it was taken out again
+        assertEquals(1_00_000_00, balanceOf(bank)) // setting aside moves nothing
+
+        money.buy(phone, Entry(date = today, amountPaise = 48_000_00, accountId = bank.id, payee = "Phone"))
+        assertEquals(52_000_00, balanceOf(bank))
+        assertEquals(0L, setAsideTotal(money.goals.first(), money.allocations.first()))
+
+        money.undoBuy(money.goals.first().single())
+        assertEquals(1_00_000_00, balanceOf(bank))
+        assertEquals(4_000_00, setAsideTotal(money.goals.first(), money.allocations.first()))
+
+        money.delete(phone)
+        assertTrue(money.goals.first().isEmpty() && money.allocations.first().isEmpty())
+    }
+
+    @Test
+    fun backupsKeepGoalsAndOlderOnesStillRestore() = runTest {
+        setUp()
+        val phone = Goal(name = "Phone", targetPaise = 50_000_00)
+        money.save(phone)
+        money.setAside(phone, 5_000_00, today)
+        money.save(item("Music", today, 119_00).copy(isSubscription = true))
+        val text = store.exportBackup()
+        money.delete(phone)
+        store.restoreBackup(text)
+        assertEquals(5_000_00, setAsideTotal(money.goals.first(), money.allocations.first()))
+        assertTrue(money.recurring.first().single().isSubscription)
+
+        // What a version 2 file looks like: no goals, and no word about subscriptions or the calendar.
+        val file = Json.parseToJsonElement(text).jsonObject
+        fun JsonObject.without(vararg keys: String) = JsonObject(filterKeys { it !in keys })
+        val oldMoney = file.getValue("money").jsonObject.without("goals", "goal_allocations").toMutableMap()
+        oldMoney["recurring"] = JsonArray(oldMoney.getValue("recurring").jsonArray.map { it.jsonObject.without("is_subscription") })
+        val old = JsonObject(file + mapOf("format_version" to JsonPrimitive(2), "money" to JsonObject(oldMoney)))
+        store.restoreBackup(old.toString())
+        assertTrue(money.goals.first().isEmpty())
+        assertFalse(money.recurring.first().single().isSubscription)
     }
 }

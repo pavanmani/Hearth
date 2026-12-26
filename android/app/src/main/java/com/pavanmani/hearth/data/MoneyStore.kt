@@ -6,6 +6,9 @@ import com.pavanmani.hearth.model.AccountKind
 import com.pavanmani.hearth.model.Entry
 import com.pavanmani.hearth.model.EntryStatus
 import com.pavanmani.hearth.model.EntryType
+import com.pavanmani.hearth.model.Goal
+import com.pavanmani.hearth.model.GoalAllocation
+import com.pavanmani.hearth.model.GoalStatus
 import com.pavanmani.hearth.model.Holding
 import com.pavanmani.hearth.model.HoldingValue
 import com.pavanmani.hearth.model.MoneyCategory
@@ -22,6 +25,7 @@ import com.pavanmani.hearth.rules.entryFor
 import com.pavanmani.hearth.rules.isDueOn
 import com.pavanmani.hearth.rules.nextDayAfter
 import com.pavanmani.hearth.rules.reconcileAdjustment
+import com.pavanmani.hearth.rules.savedFor
 import java.time.LocalDate
 import java.time.ZoneId
 import kotlinx.coroutines.flow.Flow
@@ -45,6 +49,8 @@ class MoneyStore(private val database: HearthDatabase) {
     val holdingValues: Flow<List<HoldingValue>> = dao.watchHoldingValues()
     val recurring: Flow<List<Recurring>> = dao.watchRecurring()
     val entries: Flow<List<Entry>> = dao.watchEntries()
+    val goals: Flow<List<Goal>> = dao.watchGoals()
+    val allocations: Flow<List<GoalAllocation>> = dao.watchAllocations()
 
     /** Loads the starter categories, once. */
     suspend fun setUpIfNew() = database.withWriteTransaction {
@@ -297,6 +303,44 @@ class MoneyStore(private val database: HearthDatabase) {
         dao.saveHoldingValues(listOf(current.copy(valuePaise = valuePaise, updatedAt = now(), deletedAt = null)))
     }
 
+    // ---- Goals
+
+    suspend fun save(goal: Goal) = dao.saveGoals(listOf(checked(goal).copy(updatedAt = now())))
+
+    /** Also frees what was set aside. Anything you bought stays in your activity. */
+    suspend fun delete(goal: Goal) = database.withWriteTransaction {
+        val time = now()
+        dao.saveGoals(listOf(goal.copy(updatedAt = time, deletedAt = time)))
+        dao.saveAllocations(
+            dao.allAllocations().live().filter { it.goalId == goal.id }.map { it.copy(updatedAt = time, deletedAt = time) },
+        )
+    }
+
+    /** Sets money aside for a goal, or takes some back out when [amountPaise] is negative. */
+    suspend fun setAside(goal: Goal, amountPaise: Long, date: LocalDate): GoalAllocation = database.withWriteTransaction {
+        if (amountPaise == 0L) throw RuleException("Enter an amount above zero.")
+        if (savedFor(goal, dao.allAllocations().live()) + amountPaise < 0) throw RuleException("You can't take out more than you set aside.")
+        GoalAllocation(goalId = goal.id, date = date, amountPaise = amountPaise).also { dao.saveAllocations(listOf(it)) }
+    }
+
+    suspend fun delete(allocation: GoalAllocation) = database.withWriteTransaction {
+        val left = dao.allAllocations().live().filter { it.goalId == allocation.goalId && it.id != allocation.id }
+        if (left.sumOf { it.amountPaise } < 0) throw RuleException("Some of this money was taken out again. Delete that first.")
+        val time = now()
+        dao.saveAllocations(listOf(allocation.copy(updatedAt = time, deletedAt = time)))
+    }
+
+    /** Adds the real spend. A goal that is bought no longer holds any money back. */
+    suspend fun buy(goal: Goal, entry: Entry) = database.withWriteTransaction {
+        save(entry)
+        dao.saveGoals(listOf(goal.copy(status = GoalStatus.BOUGHT, entryId = entry.id, updatedAt = now())))
+    }
+
+    suspend fun undoBuy(goal: Goal) = database.withWriteTransaction {
+        dao.allEntries().live().find { it.id == goal.entryId }?.let { delete(it) }
+        dao.saveGoals(listOf(goal.copy(status = GoalStatus.SAVING, entryId = null, updatedAt = now())))
+    }
+
     // ---- Backups. HearthStore calls these inside its own transaction.
 
     internal suspend fun readEverything() = MoneyBackup(
@@ -306,6 +350,8 @@ class MoneyStore(private val database: HearthDatabase) {
         holdingValues = dao.allHoldingValues(),
         recurring = dao.allRecurring(),
         entries = dao.allEntries(),
+        goals = dao.allGoals(),
+        goalAllocations = dao.allAllocations(),
     )
 
     internal suspend fun replaceEverything(backup: MoneyBackup) {
@@ -315,11 +361,15 @@ class MoneyStore(private val database: HearthDatabase) {
         dao.clearHoldingValues()
         dao.clearRecurring()
         dao.clearEntries()
+        dao.clearGoals()
+        dao.clearAllocations()
         dao.saveAccounts(backup.accounts)
         dao.saveCategories(backup.categories)
         dao.saveHoldings(backup.holdings)
         dao.saveHoldingValues(backup.holdingValues)
         dao.saveRecurring(backup.recurring)
         dao.saveEntries(backup.entries)
+        dao.saveGoals(backup.goals)
+        dao.saveAllocations(backup.goalAllocations)
     }
 }

@@ -2,6 +2,8 @@ package com.pavanmani.hearth.notes
 
 import android.content.ActivityNotFoundException
 import android.content.Intent
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts.RequestMultiplePermissions
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -14,8 +16,11 @@ import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
@@ -28,11 +33,15 @@ import androidx.compose.ui.unit.dp
 import androidx.core.net.toUri
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.pavanmani.hearth.HearthApp
+import com.pavanmani.hearth.Message
 import com.pavanmani.hearth.R
+import com.pavanmani.hearth.calendar.CALENDAR_PERMISSIONS
+import com.pavanmani.hearth.calendar.CalendarInfo
 import com.pavanmani.hearth.model.Note
 import com.pavanmani.hearth.model.now
 import com.pavanmani.hearth.rules.ALL_DAY_REMINDER_TIME
 import com.pavanmani.hearth.rules.googleCalendarUrl
+import com.pavanmani.hearth.ui.CheckLine
 import com.pavanmani.hearth.ui.ChipRow
 import com.pavanmani.hearth.ui.ChoiceChip
 import com.pavanmani.hearth.ui.DateDialog
@@ -54,6 +63,7 @@ import com.pavanmani.hearth.ui.inputColors
 import com.pavanmani.hearth.ui.rememberToday
 import java.time.LocalDate
 import java.time.LocalTime
+import kotlinx.coroutines.launch
 
 /** Adds a reminder when [noteId] is null, otherwise edits that note. */
 @Composable
@@ -76,6 +86,8 @@ private fun NoteFields(app: HearthApp, existing: Note?, onDone: () -> Unit) {
     var time by rememberSaveable { mutableStateOf(existing?.dueTime) }
     var pinned by rememberSaveable { mutableStateOf(existing?.pinned ?: false) }
 
+    var inCalendar by rememberSaveable { mutableStateOf(existing?.inCalendar ?: false) }
+
     fun save() {
         val note = (existing ?: Note(title = "")).copy(
             title = title.trim(),
@@ -83,6 +95,7 @@ private fun NoteFields(app: HearthApp, existing: Note?, onDone: () -> Unit) {
             dueDate = date,
             dueTime = if (date == null) null else time,
             pinned = pinned,
+            inCalendar = inCalendar && date != null,
         )
         app.change { app.store.save(note) }
         onDone()
@@ -148,7 +161,7 @@ private fun NoteFields(app: HearthApp, existing: Note?, onDone: () -> Unit) {
         Field("Pin to the top of Notes") {
             Segmented(listOf(false to "Not pinned", true to "Pinned"), pinned, onSelect = { pinned = it })
         }
-        date?.let { day -> if (title.isNotBlank()) CalendarButton(app, title.trim(), body.trim(), day, time) }
+        if (date != null) CalendarSwitch(app, inCalendar, { inCalendar = it })
     }
     if (pickingDate) DateDialog(date, { date = it }, onClose = { pickingDate = false })
     if (pickingTime) TimeDialog(time, { time = it }, onClose = { pickingTime = false })
@@ -156,20 +169,26 @@ private fun NoteFields(app: HearthApp, existing: Note?, onDone: () -> Unit) {
 
 private val usualTimes = listOf(LocalTime.of(8, 0), LocalTime.of(10, 0), LocalTime.of(18, 30), LocalTime.of(21, 0))
 
-/** Hands a filled-in event to Google Calendar or the browser. Hearth itself never goes online. */
+/** Keeps a copy in the phone's calendar. The first time, Android asks whether Hearth may use it. */
 @Composable
-private fun CalendarButton(app: HearthApp, title: String, details: String, date: LocalDate, time: LocalTime?) {
-    val context = LocalContext.current
-    SecondaryButton(
-        "Add to Google Calendar",
-        {
-            val link = googleCalendarUrl(title, date, time, details)
-            try {
-                context.startActivity(Intent(Intent.ACTION_VIEW, link.toUri()))
-            } catch (_: ActivityNotFoundException) {
-                app.error.value = "No app on this phone can open Google Calendar."
-            }
+private fun CalendarSwitch(app: HearthApp, on: Boolean, onChange: (Boolean) -> Unit) {
+    var calendar by remember { mutableStateOf<CalendarInfo?>(null) }
+    val scope = rememberCoroutineScope()
+    fun turnOn() {
+        scope.launch {
+            calendar = app.calendar.reminderCalendar()
+            if (calendar == null) app.message.value = Message("There is no calendar on this phone to add it to") else onChange(true)
+        }
+    }
+    val ask = rememberLauncherForActivityResult(RequestMultiplePermissions()) {
+        if (app.calendar.canWrite()) turnOn() else app.message.value = Message("Allow Calendar for Hearth in the phone's settings first")
+    }
+    LaunchedEffect(on) { if (on) calendar = app.calendar.reminderCalendar() }
+    CheckLine(
+        "Add to my calendar", on,
+        onChange = { wanted ->
+            if (!wanted) onChange(false) else if (app.calendar.canWrite()) turnOn() else ask.launch(CALENDAR_PERMISSIONS)
         },
-        Modifier.fillMaxWidth(), icon = R.drawable.ic_calendar_plus, color = Surface,
+        hint = calendar?.let { "In \"${it.name}\". Change or delete the reminder here and the event follows." },
     )
 }

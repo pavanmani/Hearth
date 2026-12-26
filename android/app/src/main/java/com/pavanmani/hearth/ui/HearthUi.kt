@@ -58,6 +58,7 @@ import androidx.navigation.compose.navigation
 import androidx.navigation.compose.rememberNavController
 import androidx.navigation.toRoute
 import com.pavanmani.hearth.HearthApp
+import com.pavanmani.hearth.Place
 import com.pavanmani.hearth.R
 import com.pavanmani.hearth.meals.LunchDayScreen
 import com.pavanmani.hearth.meals.MealsScreen
@@ -72,6 +73,9 @@ import com.pavanmani.hearth.money.BillsScreen
 import com.pavanmani.hearth.money.CategoriesScreen
 import com.pavanmani.hearth.money.EntryForm
 import com.pavanmani.hearth.money.EntryStart
+import com.pavanmani.hearth.money.GoalForm
+import com.pavanmani.hearth.money.GoalScreen
+import com.pavanmani.hearth.money.GoalsScreen
 import com.pavanmani.hearth.money.HoldingForm
 import com.pavanmani.hearth.money.HoldingScreen
 import com.pavanmani.hearth.money.InvestScreen
@@ -79,6 +83,7 @@ import com.pavanmani.hearth.money.MoneyLinks
 import com.pavanmani.hearth.money.MoneySection
 import com.pavanmani.hearth.money.OverviewScreen
 import com.pavanmani.hearth.money.RecurringForm
+import com.pavanmani.hearth.money.SubscriptionsScreen
 import com.pavanmani.hearth.notes.NoteForm
 import com.pavanmani.hearth.notes.NotesScreen
 import com.pavanmani.hearth.settings.SettingsScreen
@@ -107,6 +112,10 @@ import kotlinx.serialization.Serializable
     val month: String? = null, val accountId: String? = null, val categoryId: String? = null, val tag: String? = null,
 )
 @Serializable private object MoneyBills
+@Serializable private object MoneySubscriptions
+@Serializable private object MoneyGoals
+@Serializable private data class ShowGoal(val id: String)
+@Serializable private data class EditGoal(val id: String? = null)
 @Serializable private object MoneyAccounts
 @Serializable private object MoneyInvest
 @Serializable private object MoneyCategories
@@ -119,6 +128,7 @@ import kotlinx.serialization.Serializable
 @Serializable private data class EditHolding(val id: String? = null)
 @Serializable private data class EditRecurring(
     val id: String? = null, val type: String = "EXPENSE", val toAccountId: String? = null, val holdingId: String? = null,
+    val subscription: Boolean = false,
 )
 @Serializable private object NotesTab
 @Serializable private object NotesHome
@@ -134,7 +144,8 @@ private val menu = listOf(
 
 /** Screens with their own buttons at the bottom, so the menu steps aside. */
 private val forms = listOf(
-    EditRecipe::class, EditActivity::class, EditEntry::class, EditAccount::class, EditHolding::class, EditRecurring::class, EditNote::class,
+    EditRecipe::class, EditActivity::class, EditEntry::class, EditAccount::class, EditHolding::class, EditRecurring::class, EditGoal::class,
+    EditNote::class,
 )
 
 /** The frame around every screen: the current screen, the floating menu, and messages. */
@@ -212,10 +223,17 @@ private fun Screens(app: HearthApp, navController: NavHostController) {
 
     fun open(route: Any) = navController.navigate(route) { launchSingleTop = true }
 
-    val openMoney by app.openMoney.collectAsStateWithLifecycle()
-    LaunchedEffect(openMoney) {
-        if (openMoney) navController.openTab(MoneyTab)
-        app.openMoney.value = false
+    // A tapped notification or widget opens its page's tab first, so going back leads somewhere sensible.
+    val place by app.place.collectAsStateWithLifecycle()
+    LaunchedEffect(place) {
+        when (val to = place ?: return@LaunchedEffect) {
+            Place.Today -> navController.popBackStack(TodayHome, inclusive = false)
+            Place.Money -> navController.openTab(MoneyTab)
+            Place.NewSpend -> { navController.openTab(MoneyTab); open(EditEntry()) }
+            Place.Bills -> { navController.openTab(MoneyTab); open(MoneyBills) }
+            is Place.Reminder -> { navController.openTab(NotesTab); open(EditNote(to.id)) }
+        }
+        app.place.value = null
     }
 
     NavHost(
@@ -283,6 +301,8 @@ private fun NavGraphBuilder.moneyScreens(app: HearthApp, navController: NavHostC
                 MoneySection.OVERVIEW -> {}
                 MoneySection.ACTIVITY -> open(MoneyActivity())
                 MoneySection.BILLS -> open(MoneyBills)
+                MoneySection.SUBSCRIPTIONS -> open(MoneySubscriptions)
+                MoneySection.GOALS -> open(MoneyGoals)
                 MoneySection.ACCOUNTS -> open(MoneyAccounts)
                 MoneySection.INVEST -> open(MoneyInvest)
             }
@@ -296,6 +316,9 @@ private fun NavGraphBuilder.moneyScreens(app: HearthApp, navController: NavHostC
         editHolding = { open(EditHolding(it)) },
         recurring = { open(EditRecurring(it)) },
         newRecurring = { type, toAccountId, holdingId -> open(EditRecurring(null, type.name, toAccountId, holdingId)) },
+        newSubscription = { open(EditRecurring(subscription = true)) },
+        goal = { open(ShowGoal(it)) },
+        editGoal = { open(EditGoal(it)) },
         categories = { open(MoneyCategories) },
     )
     navigation<MoneyTab>(startDestination = MoneyHome) {
@@ -305,6 +328,12 @@ private fun NavGraphBuilder.moneyScreens(app: HearthApp, navController: NavHostC
             ActivityScreen(app, links, start.month?.let(YearMonth::parse), start.accountId, start.categoryId, start.tag)
         }
         page<MoneyBills>(MoneyStyle) { BillsScreen(app, links) }
+        page<MoneySubscriptions>(MoneyStyle) { SubscriptionsScreen(app, links) }
+        page<MoneyGoals>(MoneyStyle) { GoalsScreen(app, links) }
+        page<ShowGoal>(MoneyStyle) { GoalScreen(app, it.toRoute<ShowGoal>().id, links, onBack = goBack) }
+        page<EditGoal>(MoneyStyle) {
+            GoalForm(app, it.toRoute<EditGoal>().id, onDone = goBack, onDeleted = { links.section(MoneySection.GOALS) })
+        }
         page<MoneyAccounts>(MoneyStyle) { AccountsScreen(app, links) }
         page<MoneyInvest>(MoneyStyle) { InvestScreen(app, links) }
         page<MoneyCategories>(MoneyStyle) { CategoriesScreen(app, onBack = goBack) }
@@ -323,7 +352,7 @@ private fun NavGraphBuilder.moneyScreens(app: HearthApp, navController: NavHostC
         page<EditRecurring>(MoneyStyle) {
             val start = it.toRoute<EditRecurring>()
             val item = EntryStart(EntryType.valueOf(start.type), toAccountId = start.toAccountId, holdingId = start.holdingId)
-            RecurringForm(app, start.id, item, onEntry = links.entry, onDone = goBack)
+            RecurringForm(app, start.id, item, onEntry = links.entry, onDone = goBack, subscription = start.subscription)
         }
     }
 }

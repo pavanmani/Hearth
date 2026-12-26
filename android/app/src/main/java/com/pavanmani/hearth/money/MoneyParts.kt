@@ -32,6 +32,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
@@ -70,11 +71,12 @@ import com.pavanmani.hearth.ui.Yolk
 import com.pavanmani.hearth.ui.format
 import com.pavanmani.hearth.ui.inputColors
 import kotlin.math.abs
+import kotlinx.coroutines.flow.map
 
 // Pieces that several Money screens share.
 
 enum class MoneySection(val label: String) {
-    OVERVIEW("Overview"), ACTIVITY("Activity"), BILLS("Bills"), ACCOUNTS("Accounts"), INVEST("Invest"),
+    OVERVIEW("Overview"), ACTIVITY("Activity"), BILLS("Bills"), SUBSCRIPTIONS("Subscriptions"), GOALS("Goals"), ACCOUNTS("Accounts"), INVEST("Invest"),
 }
 
 /** Where Money's screens can lead. HearthUi connects each one to a screen. */
@@ -89,11 +91,14 @@ class MoneyLinks(
     val editHolding: (id: String?) -> Unit,
     val recurring: (id: String) -> Unit,
     val newRecurring: (type: EntryType, toAccountId: String?, holdingId: String?) -> Unit,
+    val newSubscription: () -> Unit,
+    val goal: (id: String) -> Unit,
+    val editGoal: (id: String?) -> Unit,
     val categories: () -> Unit,
 )
 
 /**
- * The frame of the five main Money screens: the section's most important number, the section buttons,
+ * The frame of the main Money screens: the section's most important number, the section buttons,
  * and the + for a new entry.
  *
  * @param below goes under the number, still on the page's colour.
@@ -125,9 +130,14 @@ private val SheetShape = RoundedCornerShape(topStart = 32.dp, topEnd = 32.dp)
 
 @Composable
 private fun SectionButtons(current: MoneySection, links: MoneyLinks) {
+    // Start scrolled far enough that the chosen section is on screen.
+    val start = when {
+        current < MoneySection.SUBSCRIPTIONS -> 0
+        current == MoneySection.SUBSCRIPTIONS -> with(LocalDensity.current) { 180.dp.roundToPx() }
+        else -> Int.MAX_VALUE
+    }
     Row(
-        // The last sections start scrolled to the end, so the chosen one is on screen.
-        Modifier.horizontalScroll(rememberScrollState(if (current >= MoneySection.ACCOUNTS) Int.MAX_VALUE else 0))
+        Modifier.horizontalScroll(rememberScrollState(start))
             .padding(start = 20.dp, end = 20.dp, bottom = 20.dp)
             .background(Surface, CircleShape)
             .padding(4.dp)

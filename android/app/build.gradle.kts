@@ -25,8 +25,8 @@ android {
         minSdk = 33
         // The Android version whose behaviour we have tested against (the emulator is 36).
         targetSdk = 36
-        versionCode = 5
-        versionName = "0.3.2"
+        versionCode = 6
+        versionName = "0.4.0"
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
 
@@ -77,6 +77,8 @@ dependencies {
     implementation(libs.activity.compose)
     implementation(libs.navigation.compose)
     implementation(libs.lifecycle.compose)
+    implementation(libs.glance.appwidget) // home screen widgets
+    implementation(libs.work.runtime) // Glance uses it, but asks for an old version that crashes after R8
     implementation(libs.room.runtime)
     implementation(libs.sqlite.framework)
     implementation(libs.coroutines.android)

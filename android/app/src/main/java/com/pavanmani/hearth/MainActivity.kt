@@ -7,7 +7,6 @@ import androidx.activity.ComponentActivity
 import androidx.activity.SystemBarStyle
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
-import com.pavanmani.hearth.reminders.OPEN_MONEY
 import com.pavanmani.hearth.ui.HearthTheme
 import com.pavanmani.hearth.ui.HearthUi
 
@@ -15,7 +14,7 @@ import com.pavanmani.hearth.ui.HearthUi
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        if (savedInstanceState == null) openFromReminder(intent)
+        if (savedInstanceState == null) openPlace(intent)
         // Draw behind the status and navigation bars, with dark icons because our background is light.
         val bars = SystemBarStyle.light(Color.TRANSPARENT, Color.TRANSPARENT)
         enableEdgeToEdge(statusBarStyle = bars, navigationBarStyle = bars)
@@ -26,13 +25,13 @@ class MainActivity : ComponentActivity() {
         }
     }
 
-    /** The app was already open when a reminder was tapped. */
+    /** The app was already open when a reminder or the widget was tapped. */
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
-        openFromReminder(intent)
+        openPlace(intent)
     }
 
-    private fun openFromReminder(intent: Intent) {
-        if (intent.getBooleanExtra(OPEN_MONEY, false)) (application as HearthApp).openMoney.value = true
+    private fun openPlace(intent: Intent) {
+        placeIn(intent)?.let { (application as HearthApp).place.value = it }
     }
 }

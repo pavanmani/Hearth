@@ -111,6 +111,18 @@ fun needsAttention(all: List<Occurrence>, today: LocalDate): List<Occurrence> =
         all.filter { it.status == BillStatus.UNCONFIRMED && it.dueDate <= today.minusDays(3) } +
         all.filter { it.status == BillStatus.DUE }
 
+/** The due dates that Today and the widget need: up to [atLeast], or further for the bill with the earliest reminder. */
+fun billsNear(
+    items: List<Recurring>,
+    entries: List<Entry>,
+    today: LocalDate,
+    startsOn: (Recurring) -> LocalDate,
+    atLeast: LocalDate = today,
+): List<Occurrence> {
+    val furthest = today.plusDays((items.maxOfOrNull { it.remindDays } ?: 0).toLong())
+    return occurrences(items, entries, maxOf(furthest, atLeast), today, startsOn)
+}
+
 data class MonthTotals(
     val toPayPaise: Long,
     /** Unpaid items whose amount varies. They are counted, not guessed. */

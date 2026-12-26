@@ -73,6 +73,7 @@ import com.pavanmani.hearth.ui.Segmented
 import com.pavanmani.hearth.ui.Surface
 import com.pavanmani.hearth.ui.format
 import java.time.YearMonth
+import kotlinx.coroutines.flow.map
 
 /** Money's first screen: what you have, what needs you, and where this month's money went. */
 @Composable
@@ -88,6 +89,7 @@ fun OverviewScreen(app: HearthApp, links: MoneyLinks) {
         if (data.accounts.isEmpty()) {
             Hint("Start in Accounts: add your bank accounts, cash, cards and loans with today's balances. Then log spending with the + button.")
         }
+        SetAsideCard(data, onOpen = { links.section(MoneySection.GOALS) })
         BillsNeedYou(data, onOpen = { links.section(MoneySection.BILLS) })
         AccountStrip(data, onOpen = links.account)
         ThisMonth(data, month)
@@ -112,6 +114,23 @@ private fun WorthParts(worth: NetWorth) {
                 Column(Modifier.weight(1f)) {
                     Text(label, color = OnHeader, style = MaterialTheme.typography.bodySmall)
                     Amount(formatRupees(paise))
+                }
+            }
+        }
+    }
+}
+
+/** How much of your money is spoken for by goals. */
+@Composable
+private fun SetAsideCard(data: MoneyData, onOpen: () -> Unit) {
+    if (data.setAside == 0L) return
+    val free = data.inHand - data.setAside
+    Panel(Modifier.padding(start = 20.dp, end = 20.dp, bottom = 24.dp)) {
+        Row(Modifier.fillMaxWidth().clickable(onClick = onOpen).padding(16.dp), Arrangement.spacedBy(16.dp)) {
+            for ((label, paise) in listOf("Free to use" to free, "Set aside for goals" to data.setAside)) {
+                Column(Modifier.weight(1f)) {
+                    Text(label, color = Muted, style = MaterialTheme.typography.bodySmall)
+                    Text(formatRupees(paise), color = if (paise < 0) Chili else Ink, style = MaterialTheme.typography.titleLarge)
                 }
             }
         }

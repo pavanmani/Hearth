@@ -13,8 +13,10 @@ import androidx.core.app.NotificationCompat
 import androidx.core.content.edit
 import com.pavanmani.hearth.HearthApp
 import com.pavanmani.hearth.MainActivity
+import com.pavanmani.hearth.Place
 import com.pavanmani.hearth.R
 import com.pavanmani.hearth.data.startsOn
+import com.pavanmani.hearth.intent
 import com.pavanmani.hearth.model.Note
 import com.pavanmani.hearth.rules.DEFAULT_MONEY_REMINDER_TIME
 import com.pavanmani.hearth.rules.isMoneyReminderDue
@@ -100,7 +102,9 @@ class Reminders(private val app: HearthApp) {
         val alarm = PendingIntent.getBroadcast(
             app, 0, Intent(app, ReminderReceiver::class.java), PendingIntent.FLAG_IMMUTABLE,
         )
-        val next = listOfNotNull(nextReminder(notes, now, zone), moneyAt?.let { nextMoneyReminder(it, now, zone) }).minOrNull()
+        // The widget says "today", so it has to change at midnight.
+        val midnight = if (app.widget.isPlaced()) LocalDate.now(zone).plusDays(1).atStartOfDay(zone).toInstant() else null
+        val next = listOfNotNull(nextReminder(notes, now, zone), moneyAt?.let { nextMoneyReminder(it, now, zone) }, midnight).minOrNull()
         if (next == null) {
             alarms.cancel(alarm)
         } else {
@@ -139,7 +143,7 @@ class Reminders(private val app: HearthApp) {
         val text = moneyReminderText(entries, occurrences(money.recurring.first(), entries, tomorrow, today, ::startsOn), today)
         val open = PendingIntent.getActivity(
             app, 1, // apart from the notes' request code
-            Intent(app, MainActivity::class.java).putExtra(OPEN_MONEY, true).addFlags(Intent.FLAG_ACTIVITY_SINGLE_TOP),
+            Place.Money.intent(app),
             PendingIntent.FLAG_IMMUTABLE,
         )
         val notification = NotificationCompat.Builder(app, MONEY_CHANNEL)
@@ -155,9 +159,6 @@ class Reminders(private val app: HearthApp) {
         notifications.notify(0, notification)
     }
 }
-
-/** Set on the intent when the app should open on Money. */
-const val OPEN_MONEY = "open_money"
 
 /** False until you allow notifications, or if you turn them off in the phone's settings. */
 fun canNotify(context: Context): Boolean =
@@ -178,6 +179,7 @@ class ReminderReceiver : BroadcastReceiver() {
                 if (noteId != null) app.store.finishNote(noteId)
                 app.enterAutopay()
                 app.reminders.check()
+                app.widget.refresh()
             } finally {
                 pending.finish()
             }

@@ -16,6 +16,8 @@ import com.pavanmani.hearth.model.Activity
 import com.pavanmani.hearth.model.ActivityLog
 import com.pavanmani.hearth.model.DaySetting
 import com.pavanmani.hearth.model.Entry
+import com.pavanmani.hearth.model.Goal
+import com.pavanmani.hearth.model.GoalAllocation
 import com.pavanmani.hearth.model.Holding
 import com.pavanmani.hearth.model.HoldingValue
 import com.pavanmani.hearth.model.MealPlan
@@ -39,10 +41,12 @@ import kotlinx.coroutines.flow.Flow
         Profile::class, Recipe::class, DaySetting::class, MealPlan::class,
         Activity::class, ActivityLog::class, Note::class,
         Account::class, MoneyCategory::class, Holding::class, HoldingValue::class, Recurring::class, Entry::class,
+        Goal::class, GoalAllocation::class,
     ],
-    version = 2,
-    // Room compares the files in app/schemas and works out the change itself. Version 2 added Money.
-    autoMigrations = [AutoMigration(from = 1, to = 2)],
+    version = 3,
+    // Room compares the files in app/schemas and works out the change itself. Version 2 added Money,
+    // and version 3 added goals, subscriptions and reminders in the calendar.
+    autoMigrations = [AutoMigration(from = 1, to = 2), AutoMigration(from = 2, to = 3)],
 )
 @ColumnTypeConverters(Converters::class)
 abstract class HearthDatabase : RoomDatabase() {

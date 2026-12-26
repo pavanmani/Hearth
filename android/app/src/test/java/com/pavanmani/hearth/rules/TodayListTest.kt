@@ -20,12 +20,7 @@ class TodayListTest {
     private fun note(title: String, due: String?, time: String? = null) =
         Note(title = title, dueDate = due?.let(LocalDate::parse), dueTime = time?.let(LocalTime::parse))
 
-    private fun names(items: List<TodayItem>) = items.map {
-        when (it) {
-            is TodayItem.Bill -> it.bill.item.name
-            is TodayItem.Reminder -> it.note.title
-        }
-    }
+    private fun names(items: List<TodayItem>) = items.map { it.name }
 
     @Test
     fun `late things come first, then today's in order of time`() {

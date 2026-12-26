@@ -10,17 +10,22 @@ import com.pavanmani.hearth.model.Account
 import com.pavanmani.hearth.model.AccountKind
 import com.pavanmani.hearth.model.CategoryKind
 import com.pavanmani.hearth.model.Entry
+import com.pavanmani.hearth.model.Goal
+import com.pavanmani.hearth.model.GoalAllocation
 import com.pavanmani.hearth.model.Holding
 import com.pavanmani.hearth.model.HoldingValue
 import com.pavanmani.hearth.model.MoneyCategory
 import com.pavanmani.hearth.model.Recurring
 import com.pavanmani.hearth.rules.CardStatement
+import com.pavanmani.hearth.rules.GoalProgress
 import com.pavanmani.hearth.rules.HoldingSummary
 import com.pavanmani.hearth.rules.Occurrence
 import com.pavanmani.hearth.rules.balance
 import com.pavanmani.hearth.rules.cardStatement
+import com.pavanmani.hearth.rules.goalProgress
 import com.pavanmani.hearth.rules.holdingSummary
 import com.pavanmani.hearth.rules.occurrences
+import com.pavanmani.hearth.rules.setAsideTotal
 import com.pavanmani.hearth.ui.rememberToday
 import java.time.LocalDate
 
@@ -33,6 +38,9 @@ class MoneyData(
     val recurring: List<Recurring>,
     /** Newest first. */
     val entries: List<Entry>,
+    val goals: List<Goal>,
+    /** Newest first. */
+    val allocations: List<GoalAllocation>,
     val today: LocalDate,
 ) {
     /** Bank accounts first, then cash, wallets, cards and loans. */
@@ -51,6 +59,14 @@ class MoneyData(
         if (account.kind == AccountKind.CARD) cardStatement(account, entries, today) else null
 
     fun summary(holding: Holding): HoldingSummary = holdingSummary(holding, holdingValues, entries)
+
+    fun progress(goal: Goal): GoalProgress = goalProgress(goal, allocations, today)
+
+    /** What goals hold back from the money in your accounts. */
+    val setAside: Long by lazy { setAsideTotal(goals, allocations) }
+
+    /** What is in your bank accounts, cash and wallets. */
+    val inHand: Long by lazy { accounts.filter { !it.kind.isDebt }.sumOf(::balanceOf) }
 
     /** Every due date up to [to], from the day each item was added. */
     fun occurrences(to: LocalDate, items: List<Recurring> = recurring): List<Occurrence> =
@@ -91,8 +107,10 @@ fun moneyData(app: HearthApp): MoneyData? {
     val values by money.holdingValues.collectAsStateWithLifecycle(initialValue = null)
     val recurring by money.recurring.collectAsStateWithLifecycle(initialValue = null)
     val entries by money.entries.collectAsStateWithLifecycle(initialValue = null)
+    val goals by money.goals.collectAsStateWithLifecycle(initialValue = null)
+    val allocations by money.allocations.collectAsStateWithLifecycle(initialValue = null)
     val today = rememberToday()
-    return remember(accounts, categories, holdings, values, recurring, entries, today) {
+    return remember(accounts, categories, holdings, values, recurring, entries, goals, allocations, today) {
         MoneyData(
             accounts ?: return@remember null,
             categories ?: return@remember null,
@@ -100,6 +118,8 @@ fun moneyData(app: HearthApp): MoneyData? {
             values ?: return@remember null,
             recurring ?: return@remember null,
             entries ?: return@remember null,
+            goals ?: return@remember null,
+            allocations ?: return@remember null,
             today,
         )
     }

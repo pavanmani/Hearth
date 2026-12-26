@@ -68,10 +68,11 @@ class BackupTest {
         assertRejected("{}")
         assertRejected(text.dropLast(50))
         assertRejected(text.replace("2026-12-25\"", "2026-13-45\""))
-        assertRejected(text.replace("\"format_version\": 2", "\"format_version\": 3"))
+        assertRejected(text.replace("\"format_version\": 3", "\"format_version\": 4"))
         assertRejected(encodeBackup(backup.copy(profiles = emptyList())))
         assertRejected(encodeBackup(backup.copy(notes = backup.notes + backup.notes)))
-        assertRejected(encodeBackup(backup.copy(money = null))) // version 2 always has Money
+        assertRejected(encodeBackup(backup.copy(money = null))) // always there since version 2
+        assertRejected(text.replace("\"goals\"", "\"gaols\"")) // always there since version 3
         assertRejected(encodeBackup(backup.copy(money = money.copy(accounts = emptyList())))) // an entry without its account
     }
 

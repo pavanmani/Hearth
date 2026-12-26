@@ -1,10 +1,12 @@
 package com.pavanmani.hearth.settings
 
+import android.Manifest
 import android.net.Uri
 import android.provider.Settings
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts.CreateDocument
 import androidx.activity.result.contract.ActivityResultContracts.OpenDocument
+import androidx.activity.result.contract.ActivityResultContracts.RequestPermission
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -15,18 +17,23 @@ import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
+import androidx.lifecycle.compose.LifecycleResumeEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.pavanmani.hearth.HearthApp
+import com.pavanmani.hearth.Message
 import com.pavanmani.hearth.R
+import com.pavanmani.hearth.calendar.CalendarInfo
 import com.pavanmani.hearth.data.Backup
 import com.pavanmani.hearth.model.Profile
 import com.pavanmani.hearth.model.now
@@ -43,7 +50,9 @@ import com.pavanmani.hearth.ui.Page
 import com.pavanmani.hearth.ui.PageHeader
 import com.pavanmani.hearth.ui.Panel
 import com.pavanmani.hearth.ui.PrimaryButton
+import com.pavanmani.hearth.ui.SecondaryButton
 import com.pavanmani.hearth.ui.SectionTitle
+import com.pavanmani.hearth.ui.SelectBox
 import com.pavanmani.hearth.ui.TimeInput
 import com.pavanmani.hearth.ui.WeekdayButtons
 import com.pavanmani.hearth.ui.Yolk
@@ -65,6 +74,8 @@ fun SettingsScreen(app: HearthApp, onBack: () -> Unit) {
         // A restore changes the key, which makes the number boxes start again with the restored values.
         key(restores) { LunchSettings(profile, ::save) }
         MoneyReminder(app)
+        CalendarSection(app)
+        WidgetSection(app)
         BackupSection(app)
     }
 }
@@ -134,6 +145,79 @@ private fun MoneyReminder(app: HearthApp) {
         }
     }
     NotificationPrompt(needed = time != null)
+}
+
+/** Which events Today shows, and where reminders are copied. */
+@Composable
+private fun CalendarSection(app: HearthApp) {
+    val settings by app.calendar.settings.collectAsStateWithLifecycle()
+    var allowed by remember { mutableStateOf(app.calendar.canRead()) }
+    var calendars by remember { mutableStateOf(emptyList<CalendarInfo>()) }
+    LaunchedEffect(allowed) { calendars = app.calendar.calendars() }
+    LifecycleResumeEffect(Unit) {
+        allowed = app.calendar.canRead() // you may be coming back from the phone's settings
+        onPauseOrDispose { }
+    }
+    val ask = rememberLauncherForActivityResult(RequestPermission()) {
+        allowed = it
+        if (it) app.calendar.save(settings.copy(show = true))
+        else app.message.value = Message("Allow Calendar for Hearth in the phone's settings first")
+    }
+    val show = settings.show && allowed
+    Column(Modifier.padding(start = 20.dp, end = 20.dp, bottom = 24.dp)) {
+        SectionTitle("Calendar")
+        Panel {
+            Column(Modifier.padding(16.dp), Arrangement.spacedBy(12.dp)) {
+                CheckLine(
+                    "Show my calendar on Today", show,
+                    onChange = { if (it && !allowed) ask.launch(Manifest.permission.READ_CALENDAR) else app.calendar.save(settings.copy(show = it)) },
+                    hint = "It reads the calendars already synced to this phone. Nothing is copied or sent anywhere.",
+                )
+                if (show) {
+                    if (calendars.isEmpty()) Text("No calendars are synced to this phone yet.", color = Muted)
+                    val chosen = settings.chosen ?: calendars.filter { it.canEdit }.map { it.id }.toSet()
+                    for (item in calendars) {
+                        CheckLine(
+                            item.name, item.id in chosen,
+                            onChange = { app.calendar.save(settings.copy(chosen = if (it) chosen + item.id else chosen - item.id)) },
+                            hint = item.account.takeIf { it != item.name },
+                        )
+                    }
+                }
+                val editable = calendars.filter { it.canEdit }
+                if (allowed && editable.size > 1) {
+                    Field("Add reminders to", hint = "For reminders with \"Add to my calendar\" ticked from now on.") {
+                        SelectBox(
+                            editable.map { it.id to it.name }, (editable.find { it.id == settings.writeTo } ?: editable.first()).id,
+                            { app.calendar.save(settings.copy(writeTo = it)) },
+                        )
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun WidgetSection(app: HearthApp) {
+    val showAmounts by app.widget.showAmounts.collectAsStateWithLifecycle()
+    Column(Modifier.padding(start = 20.dp, end = 20.dp, bottom = 24.dp)) {
+        SectionTitle("Home screen widget")
+        Panel {
+            Column(Modifier.padding(16.dp), Arrangement.spacedBy(12.dp)) {
+                Text("It shows what needs you today, with a + for a new spend.", color = Ink)
+                SecondaryButton("Add the widget", {
+                    app.change {
+                        if (!app.widget.add()) app.message.value = Message("Hold a free spot on your home screen and pick Widgets, then Hearth")
+                    }
+                }, Modifier.fillMaxWidth())
+                CheckLine(
+                    "Show amounts on the widget", showAmounts, { app.change { app.widget.setShowAmounts(it) } },
+                    hint = "Anyone who sees your home screen can read them.",
+                )
+            }
+        }
+    }
 }
 
 @Composable

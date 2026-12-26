@@ -5,6 +5,8 @@ import androidx.room3.Query
 import androidx.room3.Upsert
 import com.pavanmani.hearth.model.Account
 import com.pavanmani.hearth.model.Entry
+import com.pavanmani.hearth.model.Goal
+import com.pavanmani.hearth.model.GoalAllocation
 import com.pavanmani.hearth.model.Holding
 import com.pavanmani.hearth.model.HoldingValue
 import com.pavanmani.hearth.model.MoneyCategory
@@ -21,6 +23,8 @@ interface MoneyDao {
     @Query("SELECT * FROM holding_values WHERE deletedAt IS NULL ORDER BY date DESC") fun watchHoldingValues(): Flow<List<HoldingValue>>
     @Query("SELECT * FROM recurring WHERE deletedAt IS NULL ORDER BY name COLLATE NOCASE") fun watchRecurring(): Flow<List<Recurring>>
     @Query("SELECT * FROM transactions WHERE deletedAt IS NULL ORDER BY date DESC, createdAt DESC") fun watchEntries(): Flow<List<Entry>>
+    @Query("SELECT * FROM goals WHERE deletedAt IS NULL ORDER BY createdAt") fun watchGoals(): Flow<List<Goal>>
+    @Query("SELECT * FROM goal_allocations WHERE deletedAt IS NULL ORDER BY date DESC, createdAt DESC") fun watchAllocations(): Flow<List<GoalAllocation>>
 
     // Everything, including rows marked as deleted.
     @Query("SELECT * FROM accounts") suspend fun allAccounts(): List<Account>
@@ -29,6 +33,8 @@ interface MoneyDao {
     @Query("SELECT * FROM holding_values") suspend fun allHoldingValues(): List<HoldingValue>
     @Query("SELECT * FROM recurring") suspend fun allRecurring(): List<Recurring>
     @Query("SELECT * FROM transactions") suspend fun allEntries(): List<Entry>
+    @Query("SELECT * FROM goals") suspend fun allGoals(): List<Goal>
+    @Query("SELECT * FROM goal_allocations") suspend fun allAllocations(): List<GoalAllocation>
 
     // These two may return a deleted row. Saving over it brings it back, because a date can have only one.
     @Query("SELECT * FROM transactions WHERE recurringId = :recurringId AND dueDate = :dueDate")
@@ -42,6 +48,8 @@ interface MoneyDao {
     @Upsert suspend fun saveHoldingValues(rows: List<HoldingValue>)
     @Upsert suspend fun saveRecurring(rows: List<Recurring>)
     @Upsert suspend fun saveEntries(rows: List<Entry>)
+    @Upsert suspend fun saveGoals(rows: List<Goal>)
+    @Upsert suspend fun saveAllocations(rows: List<GoalAllocation>)
 
     // Really empties the tables. Only restoring a backup does this.
     @Query("DELETE FROM accounts") suspend fun clearAccounts()
@@ -50,4 +58,6 @@ interface MoneyDao {
     @Query("DELETE FROM holding_values") suspend fun clearHoldingValues()
     @Query("DELETE FROM recurring") suspend fun clearRecurring()
     @Query("DELETE FROM transactions") suspend fun clearEntries()
+    @Query("DELETE FROM goals") suspend fun clearGoals()
+    @Query("DELETE FROM goal_allocations") suspend fun clearAllocations()
 }
