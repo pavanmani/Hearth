@@ -35,6 +35,7 @@ import com.pavanmani.hearth.meals.ProteinMeter
 import com.pavanmani.hearth.meals.lunchPlanner
 import com.pavanmani.hearth.meals.saveLunch
 import com.pavanmani.hearth.notes.NoteRow
+import com.pavanmani.hearth.reminders.NotificationPrompt
 import com.pavanmani.hearth.rules.groupNotes
 import com.pavanmani.hearth.rules.isBackupDue
 import com.pavanmani.hearth.rules.isScheduledOn
@@ -160,10 +161,12 @@ private fun Habits(app: HearthApp, today: LocalDate, onEdit: (String) -> Unit, o
 @Composable
 private fun ComingUp(app: HearthApp, today: LocalDate, onEdit: (String?) -> Unit, onAll: () -> Unit) {
     val notes by app.store.notes.collectAsStateWithLifecycle(initialValue = null)
-    val groups = groupNotes(notes ?: return, today)
+    val loaded = notes ?: return
+    val groups = groupNotes(loaded, today)
     val soon = (groups.overdue + groups.today + groups.upcoming).take(8)
     val seeAll = @Composable { TextButton(onAll) { Text("All notes") } }
 
+    NotificationPrompt(loaded)
     if (soon.isEmpty()) {
         EmptySection("Coming up", "No reminders this week.", seeAll) {
             TextButton({ onEdit(null) }) { Text("Add one") }

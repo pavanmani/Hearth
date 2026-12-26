@@ -35,6 +35,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.pavanmani.hearth.HearthApp
 import com.pavanmani.hearth.R
 import com.pavanmani.hearth.model.Note
+import com.pavanmani.hearth.reminders.NotificationPrompt
 import com.pavanmani.hearth.rules.groupNotes
 import com.pavanmani.hearth.ui.Chili
 import com.pavanmani.hearth.ui.Ink
@@ -100,6 +101,7 @@ fun NotesScreen(app: HearthApp, onEdit: (String?) -> Unit) {
             },
         )
 
+        NotificationPrompt(notes)
         if (groups.done.size == notes.size) {
             Text(
                 "Nothing here yet. Jot a note above, or add a dated reminder.",

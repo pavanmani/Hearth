@@ -8,6 +8,7 @@ import androidx.core.content.edit
 import com.pavanmani.hearth.data.BackupException
 import com.pavanmani.hearth.data.HearthDatabase
 import com.pavanmani.hearth.data.HearthStore
+import com.pavanmani.hearth.reminders.Reminders
 import java.io.IOException
 import java.time.LocalDate
 import kotlinx.coroutines.CancellationException
@@ -23,6 +24,8 @@ private const val LAST_EXPORT = "last_export"
 /** Lives as long as the app does, longer than any screen. It owns the one connection to the data. */
 class HearthApp : Application() {
     val store by lazy { HearthStore(HearthDatabase.open(this)) }
+
+    val reminders by lazy { Reminders(this) }
 
     /** False until the first-run setup has finished. */
     val ready = MutableStateFlow(false)
@@ -44,6 +47,8 @@ class HearthApp : Application() {
             store.setUpIfNew()
             ready.value = true
         }
+        // Runs now and again after every change to a note, so the alarm always matches the notes.
+        change { store.notes.collect { reminders.check() } }
     }
 
     /** Writes a backup to the place you picked, which may be the phone's storage or an app like Drive. */

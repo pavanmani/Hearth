@@ -77,6 +77,12 @@ class HearthStore(private val database: HearthDatabase) {
             dao.saveActivityLogs(listOf(change(current).copy(updatedAt = now(), deletedAt = null)))
         }
 
+    /** Ticks off a note from its notification, where only the id is known. */
+    suspend fun finishNote(id: String) = database.withWriteTransaction {
+        val note = dao.allNotes().find { it.id == id && it.deletedAt == null }
+        if (note != null) dao.saveNotes(listOf(note.copy(done = true, updatedAt = now())))
+    }
+
     suspend fun delete(note: Note) {
         val time = now()
         dao.saveNotes(listOf(note.copy(updatedAt = time, deletedAt = time)))

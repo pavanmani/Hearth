@@ -44,6 +44,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.pavanmani.hearth.HearthApp
 import com.pavanmani.hearth.R
 import com.pavanmani.hearth.model.Note
+import com.pavanmani.hearth.rules.ALL_DAY_REMINDER_TIME
 import com.pavanmani.hearth.rules.googleCalendarUrl
 import com.pavanmani.hearth.ui.Field
 import com.pavanmani.hearth.ui.FormButtons
@@ -117,7 +118,7 @@ private fun NoteFields(app: HearthApp, existing: Note?, onDone: () -> Unit) {
                 Field("Date", Modifier.weight(1f), hint = "Clear it for a plain note.") {
                     DateInput(date, onChange = { date = it })
                 }
-                Field("Time", Modifier.weight(1f)) {
+                Field("Time", Modifier.weight(1f), hint = "Without a time, it reminds you at $ALL_DAY_REMINDER_TIME.") {
                     TimeInput(time, enabled = date != null, onChange = { time = it })
                 }
             }
