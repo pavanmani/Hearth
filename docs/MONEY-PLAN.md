@@ -205,6 +205,8 @@ CHECKs stay in `HearthDb` as the last line of defence. **`Validation.cs` enforce
 
 ## Phase 2 (not now): wishlist and savings goals
 
+**Built in the Android app only** (version 0.4.0, 26 December 2026), not in the web app or the API. There, setting money aside is a suggestion the user confirms, not a recurring item. Goals have no priority or "dropped" status, allocations have no account, and the goal points to its spend (`entryId`) instead of the other way round. See `rules/Goals.kt` in [android/](../android/README.md).
+
 A **goal** is something you want, for example "Pixel 10 Pro: ₹1,10,000 by June 2027".
 
 - **Table `goals`:** `name`, `target_paise`, `target_date?`, `link?`, `priority`, `status` (`saving`, `bought`, `dropped`), `notes?`.
