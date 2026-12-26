@@ -1,6 +1,7 @@
 package com.pavanmani.hearth.data
 
 import android.content.Context
+import androidx.room3.AutoMigration
 import androidx.room3.ColumnTypeConverter
 import androidx.room3.ColumnTypeConverters
 import androidx.room3.Dao
@@ -10,13 +11,19 @@ import androidx.room3.Room
 import androidx.room3.RoomDatabase
 import androidx.room3.Upsert
 import androidx.sqlite.driver.AndroidSQLiteDriver
+import com.pavanmani.hearth.model.Account
 import com.pavanmani.hearth.model.Activity
 import com.pavanmani.hearth.model.ActivityLog
 import com.pavanmani.hearth.model.DaySetting
+import com.pavanmani.hearth.model.Entry
+import com.pavanmani.hearth.model.Holding
+import com.pavanmani.hearth.model.HoldingValue
 import com.pavanmani.hearth.model.MealPlan
+import com.pavanmani.hearth.model.MoneyCategory
 import com.pavanmani.hearth.model.Note
 import com.pavanmani.hearth.model.Profile
 import com.pavanmani.hearth.model.Recipe
+import com.pavanmani.hearth.model.Recurring
 import java.time.Instant
 import java.time.LocalDate
 import java.time.LocalTime
@@ -31,12 +38,16 @@ import kotlinx.coroutines.flow.Flow
     entities = [
         Profile::class, Recipe::class, DaySetting::class, MealPlan::class,
         Activity::class, ActivityLog::class, Note::class,
+        Account::class, MoneyCategory::class, Holding::class, HoldingValue::class, Recurring::class, Entry::class,
     ],
-    version = 1,
+    version = 2,
+    // Room compares the files in app/schemas and works out the change itself. Version 2 added Money.
+    autoMigrations = [AutoMigration(from = 1, to = 2)],
 )
 @ColumnTypeConverters(Converters::class)
 abstract class HearthDatabase : RoomDatabase() {
     abstract fun dao(): HearthDao
+    abstract fun moneyDao(): MoneyDao
 
     companion object {
         /** The file name deliberately avoids the app's name, so a rename keeps the data. */

@@ -23,6 +23,8 @@ import kotlinx.coroutines.flow.map
 class HearthStore(private val database: HearthDatabase) {
     private val dao = database.dao()
 
+    val money = MoneyStore(database)
+
     val profile: Flow<Profile> = dao.watchProfile().map { it ?: Profile() }
     val recipes: Flow<List<Recipe>> = dao.watchRecipes()
     val daySettings: Flow<List<DaySetting>> = dao.watchDaySettings()
@@ -38,6 +40,7 @@ class HearthStore(private val database: HearthDatabase) {
             dao.saveActivities(starterActivities())
             dao.saveProfiles(listOf(Profile()))
         }
+        money.setUpIfNew()
     }
 
     // Each of these adds the item, or replaces the one with the same id.
@@ -128,11 +131,13 @@ class HearthStore(private val database: HearthDatabase) {
         activities = dao.allActivities(),
         activityLogs = dao.allActivityLogs(),
         notes = dao.allNotes(),
+        money = money.readEverything(),
     )
 
     /**
      * Replaces everything in the app with a backup.
      * The file is checked first, and if anything fails the current data stays as it was.
+     * A backup from before Money existed leaves Money alone, because it can't say what was there.
      */
     suspend fun restoreBackup(text: String) {
         val backup = decodeBackup(text)
@@ -151,11 +156,13 @@ class HearthStore(private val database: HearthDatabase) {
             dao.saveActivities(backup.activities)
             dao.saveActivityLogs(backup.activityLogs)
             dao.saveNotes(backup.notes)
+            if (backup.money != null) money.replaceEverything(backup.money)
 
             // Upsert skips a row that breaks a rule, such as two plans for one day, without an error.
             // So compare the result with the file; throwing here undoes the whole restore.
             fun Backup.contents() = tables().map { it.toSet() }
-            if (readEverything().contents() != backup.contents()) throw notABackup()
+            val saved = readEverything().let { if (backup.money == null) it.copy(money = null) else it }
+            if (saved.contents() != backup.contents()) throw notABackup()
         }
     }
 }
