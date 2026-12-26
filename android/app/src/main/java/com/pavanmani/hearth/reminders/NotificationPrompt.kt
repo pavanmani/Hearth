@@ -21,6 +21,7 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.LifecycleResumeEffect
 import com.pavanmani.hearth.ui.Ink
 import com.pavanmani.hearth.ui.Panel
+import kotlinx.coroutines.launch
 
 /** Offers to turn on notifications, but only when they are off and there is something to show. */
 @Composable
@@ -41,7 +42,7 @@ fun NotificationPrompt(needed: Boolean) {
         }
     }
     if (allowed || !needed) return
-    Panel(Modifier.padding(start = 16.dp, end = 16.dp, bottom = 20.dp)) {
+    Panel(Modifier.padding(start = 20.dp, end = 20.dp, bottom = 20.dp)) {
         Row(Modifier.padding(start = 16.dp), verticalAlignment = Alignment.CenterVertically) {
             Text("Notifications are off, so reminders can't alert you.", Modifier.weight(1f), color = Ink)
             TextButton({ ask.launch(Manifest.permission.POST_NOTIFICATIONS) }) { Text("Turn on") }

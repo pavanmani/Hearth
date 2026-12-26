@@ -3,14 +3,10 @@ package com.pavanmani.hearth.money
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -20,6 +16,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.unit.dp
 import com.pavanmani.hearth.HearthApp
+import com.pavanmani.hearth.R
 import com.pavanmani.hearth.model.EntryStatus
 import com.pavanmani.hearth.model.EntryType
 import com.pavanmani.hearth.model.Holding
@@ -33,9 +30,11 @@ import com.pavanmani.hearth.ui.Chili
 import com.pavanmani.hearth.ui.DateInput
 import com.pavanmani.hearth.ui.Field
 import com.pavanmani.hearth.ui.FormButtons
+import com.pavanmani.hearth.ui.FormPage
 import com.pavanmani.hearth.ui.Ink
 import com.pavanmani.hearth.ui.Leaf
-import com.pavanmani.hearth.ui.Muted
+import com.pavanmani.hearth.ui.OnHeader
+import com.pavanmani.hearth.ui.Page
 import com.pavanmani.hearth.ui.PageHeader
 import com.pavanmani.hearth.ui.PanelSection
 import com.pavanmani.hearth.ui.PrimaryButton
@@ -43,10 +42,12 @@ import com.pavanmani.hearth.ui.SecondaryButton
 import com.pavanmani.hearth.ui.Segmented
 import com.pavanmani.hearth.ui.SelectBox
 import com.pavanmani.hearth.ui.Sheet
+import com.pavanmani.hearth.ui.Surface
 import com.pavanmani.hearth.ui.TextInput
 import com.pavanmani.hearth.ui.format
 import java.util.Locale
 import kotlin.math.abs
+import kotlinx.coroutines.flow.map
 
 /** For example "+₹15,000 (+13.0%)", green for a gain and red for a loss. */
 @Composable
@@ -61,22 +62,23 @@ fun InvestScreen(app: HearthApp, links: MoneyLinks) {
     val data = moneyData(app) ?: return
     val (archived, open) = data.holdings.partition { it.archived }
     val summaries = open.associateWith(data::summary)
+    val total = HoldingSummary(
+        investedPaise = summaries.values.sumOf { it.investedPaise },
+        valuePaise = summaries.values.sumOf { it.valuePaise },
+        estimated = false, valueDate = null,
+    )
     MoneyPage(
-        "Invest", MoneySection.INVEST, links,
-        action = { TextButton({ links.editHolding(null) }) { Text("Add") } },
+        MoneySection.INVEST, links, "Investments today", total.valuePaise,
+        action = { SecondaryButton("Add", { links.editHolding(null) }, color = Surface, icon = R.drawable.ic_plus) },
+        below = {
+            if (open.isNotEmpty()) {
+                Text("${formatRupees(total.investedPaise)} invested", color = OnHeader)
+                Gain(total)
+            }
+        },
     ) {
         if (open.isEmpty()) {
             Hint("Add mutual funds, stocks, FDs, PPF, EPF, NPS or gold with how much you've put in. Update the value now and then; SIPs add to the amount invested.")
-        } else {
-            val total = HoldingSummary(
-                investedPaise = summaries.values.sumOf { it.investedPaise },
-                valuePaise = summaries.values.sumOf { it.valuePaise },
-                estimated = false, valueDate = null,
-            )
-            BigNumber("Current value", total.valuePaise) {
-                Text("Invested ${formatRupees(total.investedPaise)}", color = Ink)
-                Gain(total)
-            }
         }
         PanelSection("Holdings", open) { holding ->
             val summary = summaries.getValue(holding)
@@ -102,21 +104,24 @@ fun HoldingScreen(app: HearthApp, holdingId: String, links: MoneyLinks, onBack: 
     var updating by rememberSaveable { mutableStateOf(false) }
     val summary = data.summary(holding)
 
-    Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(bottom = 24.dp)) {
+    Page {
         val about = listOfNotNull(holding.kind.label, holding.institution, if (holding.archived) "archived" else null)
-        PageHeader(holding.name, about.joinToString(" · "), onBack) { TextButton({ links.editHolding(holding.id) }) { Text("Edit") } }
-        BigNumber(if (summary.estimated) "Value (estimated)" else "Value", summary.valuePaise) {
-            Text("Invested ${formatRupees(summary.investedPaise)}", color = Ink)
-            if (summary.valueDate != null) Gain(summary)
-            val updated = summary.valueDate?.let { "Last value update ${it.format("d MMM yyyy")}" } ?: "No value entered yet, so it shows what you put in."
-            val matures = holding.maturityDate?.let { " · matures ${it.format("d MMM yyyy")}" } ?: ""
-            Text(updated + matures, color = Muted, style = MaterialTheme.typography.bodySmall)
-            PrimaryButton("Update value", { updating = true }, Modifier.padding(top = 12.dp).fillMaxWidth())
-            Row(Modifier.padding(top = 8.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                SecondaryButton("Invest", { links.newEntry(EntryType.INVEST, null, null, holding.id) }, Modifier.weight(1f))
-                SecondaryButton("Redeem", { links.newEntry(EntryType.REDEEM, null, null, holding.id) }, Modifier.weight(1f))
+        PageHeader(holding.name, about.joinToString(", "), onBack, action = { SecondaryButton("Edit", { links.editHolding(holding.id) }, color = Surface) }) {
+            BigNumber(if (summary.estimated) "Value (estimated)" else "Value", summary.valuePaise) {
+                Text("${formatRupees(summary.investedPaise)} invested", color = OnHeader)
+                if (summary.valueDate != null) Gain(summary)
+                val updated = summary.valueDate?.let { "Value last updated ${it.format("d MMM yyyy")}" } ?: "No value entered yet, so it shows what you put in"
+                val matures = holding.maturityDate?.let { ", matures ${it.format("d MMM yyyy")}" } ?: ""
+                Text(updated + matures, color = OnHeader, style = MaterialTheme.typography.bodySmall)
             }
-            TextButton({ links.newRecurring(EntryType.INVEST, null, holding.id) }) { Text("Add a SIP") }
+        }
+        Column(Modifier.padding(start = 20.dp, end = 20.dp, bottom = 20.dp), Arrangement.spacedBy(8.dp)) {
+            PrimaryButton("Update value", { updating = true }, Modifier.fillMaxWidth())
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                SecondaryButton("Invest", { links.newEntry(EntryType.INVEST, null, null, holding.id) }, Modifier.weight(1f), color = Surface)
+                SecondaryButton("Redeem", { links.newEntry(EntryType.REDEEM, null, null, holding.id) }, Modifier.weight(1f), color = Surface)
+                SecondaryButton("Add a SIP", { links.newRecurring(EntryType.INVEST, null, holding.id) }, Modifier.weight(1f), color = Surface)
+            }
         }
         PanelSection("SIPs", data.recurring.filter { it.holdingId == holding.id }) { sip ->
             RecurringRow(data, sip, onOpen = { links.recurring(sip.id) })
@@ -176,22 +181,11 @@ private fun HoldingFields(app: HearthApp, existing: Holding?, onDone: () -> Unit
         saving.run({ app.store.money.save(holding) }, onDone)
     }
 
-    Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState())) {
-        PageHeader(if (existing == null) "New investment" else "Edit investment", onBack = onDone)
-        Column(Modifier.padding(start = 20.dp, end = 20.dp, bottom = 32.dp), Arrangement.spacedBy(20.dp)) {
-            Field("Kind") { SelectBox(HoldingKind.entries.map { it to it.label }, kind, { kind = it }) }
-            Field("Name") { TextInput(name, { name = it }, "e.g. Nifty 50 index fund") }
-            Field("Held with") { TextInput(institution, { institution = it }, "e.g. your broker or bank") }
-            Field("Invested so far", hint = "Before you started tracking here. Later SIPs and invest entries add to it.") {
-                AmountInput(invested, { invested = it })
-            }
-            Field("Matures on") { DateInput(maturity, { maturity = it }, onClear = { maturity = null }) }
-            Field("Notes") { TextInput(notes, { notes = it }, "Folio number, and so on") }
-            if (existing != null) {
-                Field("Status") { Segmented(listOf(false to "Holding", true to "Archived"), archived, { archived = it }) }
-            }
-            Problem(saving)
+    FormPage(
+        if (existing == null) "New investment" else "Edit investment", onClose = onDone,
+        buttons = {
             FormButtons(
+                problem = saving.problem,
                 saveLabel = if (existing == null) "Add investment" else "Save changes",
                 canSave = name.isNotBlank() && paise != null && !saving.busy,
                 onSave = ::save,
@@ -200,6 +194,18 @@ private fun HoldingFields(app: HearthApp, existing: Holding?, onDone: () -> Unit
                     if (existing != null) saving.run({ app.tellRemoved(existing.name, app.store.money.delete(existing)) }, onDeleted)
                 },
             )
+        },
+    ) {
+        Field("Kind") { SelectBox(HoldingKind.entries.map { it to it.label }, kind, { kind = it }) }
+        Field("Name") { TextInput(name, { name = it }, "e.g. Nifty 50 index fund") }
+        Field("Held with") { TextInput(institution, { institution = it }, "e.g. your broker or bank") }
+        Field("Invested so far", hint = "Before you started tracking here. Later SIPs and invest entries add to it.") {
+            AmountInput(invested, { invested = it })
+        }
+        Field("Matures on") { DateInput(maturity, { maturity = it }, onClear = { maturity = null }) }
+        Field("Notes") { TextInput(notes, { notes = it }, "Folio number, and so on") }
+        if (existing != null) {
+            Field("Status") { Segmented(listOf(false to "Holding", true to "Archived"), archived, { archived = it }) }
         }
     }
 }

@@ -1,5 +1,6 @@
 package com.pavanmani.hearth.ui
 
+import android.provider.Settings
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Typography
 import androidx.compose.material3.lightColorScheme
@@ -11,22 +12,32 @@ import androidx.compose.ui.text.font.Font
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontVariation
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.em
 import androidx.compose.ui.unit.sp
 import com.pavanmani.hearth.R
 
-// The web app's colours, from frontend/src/index.css.
-val Paper = Color(0xFFF2F4EF)
-val Surface = Color(0xFFFFFFFF)
-val Ink = Color(0xFF17211C)
-val Muted = Color(0xFF5F6E66)
-val Line = Color(0xFFDCE2D8)
+// The colours that every page shares.
+val Paper = Color(0xFFF2F5EC) // behind everything
+val Surface = Color(0xFFFFFFFF) // cards
+val Fill = Color(0xFFEDF0E8) // quiet buttons and empty bars, on cards
+val Ink = Color(0xFF14261F)
+val Muted = Color(0xFF4F5D55)
+val Line = Color(0xFFDBE2D3) // thin lines between rows
+val Ring = Color(0xFF6F7D75) // an empty tick circle
+
+/** The one green for everything you can press, what is chosen and what is done. */
 val Leaf = Color(0xFF1F4D3A)
-val LeafSoft = Color(0xFFE2EBE3)
+val LeafMid = Color(0xFF4E9476)
+val LeafBright = Color(0xFFC3DA7C)
 val Turmeric = Color(0xFFE8A317)
-val Yolk = Color(0xFFFBEFC9)
-val EggText = Color(0xFF7A5507)
-val Chili = Color(0xFFB23F28)
-val ChiliSoft = Color(0xFFF8E3DD)
+val Yolk = Color(0xFFF9E9B8)
+val YolkDeep = Color(0xFFEDB84C)
+val EggText = Color(0xFF6B4A05)
+val Clay = Color(0xFFC9653F) // only in food drawings
+
+/** Red means late, missed or below zero, and nothing else. */
+val Chili = Color(0xFFAA2B24)
+val ChiliSoft = Color(0xFFFEDCD3)
 
 /** Instrument Sans is a variable font: one file that holds every weight from 400 to 700. */
 @OptIn(ExperimentalTextApi::class)
@@ -42,15 +53,17 @@ val Sans = FontFamily(
     instrumentSans(FontWeight.SemiBold),
     instrumentSans(FontWeight.Bold),
 )
-val Serif = FontFamily(Font(R.font.young_serif))
+
+/** For titles and big numbers. */
+val Display = Sans
 
 private val colors = lightColorScheme(
     primary = Leaf,
     onPrimary = Color.White,
-    primaryContainer = LeafSoft,
+    primaryContainer = Fill,
     onPrimaryContainer = Leaf,
     secondary = Leaf,
-    secondaryContainer = LeafSoft,
+    secondaryContainer = Fill,
     onSecondaryContainer = Leaf,
     tertiary = Turmeric,
     tertiaryContainer = Yolk,
@@ -60,16 +73,23 @@ private val colors = lightColorScheme(
     surface = Surface,
     onSurface = Ink,
     onSurfaceVariant = Muted,
-    surfaceVariant = LeafSoft,
+    surfaceVariant = Fill,
     surfaceContainer = Surface,
     surfaceContainerHigh = Surface,
-    surfaceContainerHighest = LeafSoft,
-    outline = Line,
+    surfaceContainerHighest = Fill,
+    outline = Color(0xFFC5CEBF),
     outlineVariant = Line,
     error = Chili,
     errorContainer = ChiliSoft,
     onErrorContainer = Chili,
 )
+
+private fun title(size: Int, line: Int) = TextStyle(
+    fontFamily = Display, fontWeight = FontWeight.Bold, fontSize = size.sp, lineHeight = line.sp, letterSpacing = (-0.01).em,
+)
+
+/** Amounts such as the net worth. */
+val BigNumberStyle = title(40, 46)
 
 private val typography = Typography().run {
     fun TextStyle.sans() = copy(fontFamily = Sans, letterSpacing = 0.sp)
@@ -78,14 +98,14 @@ private val typography = Typography().run {
         displayMedium = displayMedium.sans(),
         displaySmall = displaySmall.sans(),
         headlineLarge = headlineLarge.sans(),
-        headlineMedium = TextStyle(fontFamily = Serif, fontSize = 28.sp, lineHeight = 34.sp), // page titles
-        headlineSmall = headlineSmall.sans(),
-        titleLarge = titleLarge.sans(),
+        headlineMedium = title(34, 38), // page titles
+        headlineSmall = title(28, 32), // the one dish or line that matters most on a page
+        titleLarge = title(20, 26), // section titles
         titleMedium = titleMedium.sans(),
         titleSmall = titleSmall.sans(),
         bodyLarge = bodyLarge.sans(),
         bodyMedium = bodyMedium.sans(),
-        bodySmall = bodySmall.sans().copy(fontSize = 13.sp, lineHeight = 18.sp),
+        bodySmall = bodySmall.sans().copy(fontSize = 14.sp, lineHeight = 19.sp),
         labelLarge = labelLarge.sans().copy(fontWeight = FontWeight.SemiBold),
         labelMedium = labelMedium.sans().copy(fontWeight = FontWeight.SemiBold),
         labelSmall = labelSmall.sans(),

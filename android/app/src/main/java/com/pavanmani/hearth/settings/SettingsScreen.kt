@@ -1,17 +1,15 @@
 package com.pavanmani.hearth.settings
 
 import android.net.Uri
+import android.provider.Settings
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts.CreateDocument
 import androidx.activity.result.contract.ActivityResultContracts.OpenDocument
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.text.KeyboardOptions
-import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
@@ -29,7 +27,9 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.pavanmani.hearth.HearthApp
 import com.pavanmani.hearth.R
+import com.pavanmani.hearth.data.Backup
 import com.pavanmani.hearth.model.Profile
+import com.pavanmani.hearth.model.now
 import com.pavanmani.hearth.reminders.NotificationPrompt
 import com.pavanmani.hearth.rules.DEFAULT_MONEY_REMINDER_TIME
 import com.pavanmani.hearth.ui.CheckLine
@@ -39,6 +39,7 @@ import com.pavanmani.hearth.ui.Field
 import com.pavanmani.hearth.ui.Ink
 import com.pavanmani.hearth.ui.InputShape
 import com.pavanmani.hearth.ui.Muted
+import com.pavanmani.hearth.ui.Page
 import com.pavanmani.hearth.ui.PageHeader
 import com.pavanmani.hearth.ui.Panel
 import com.pavanmani.hearth.ui.PrimaryButton
@@ -50,6 +51,7 @@ import com.pavanmani.hearth.ui.format
 import com.pavanmani.hearth.ui.inputColors
 import java.time.LocalDate
 import java.time.LocalTime
+import kotlinx.coroutines.launch
 
 @Composable
 fun SettingsScreen(app: HearthApp, onBack: () -> Unit) {
@@ -58,7 +60,7 @@ fun SettingsScreen(app: HearthApp, onBack: () -> Unit) {
     val profile = loaded ?: return
     fun save(change: (Profile) -> Profile) = app.change { app.store.updateProfile(change) }
 
-    Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState())) {
+    Page {
         PageHeader("Settings", onBack = onBack)
         // A restore changes the key, which makes the number boxes start again with the restored values.
         key(restores) { LunchSettings(profile, ::save) }
@@ -69,7 +71,7 @@ fun SettingsScreen(app: HearthApp, onBack: () -> Unit) {
 
 @Composable
 private fun LunchSettings(profile: Profile, save: ((Profile) -> Profile) -> Unit) {
-    Column(Modifier.padding(start = 16.dp, end = 16.dp, bottom = 24.dp)) {
+    Column(Modifier.padding(start = 20.dp, end = 20.dp, bottom = 24.dp)) {
         SectionTitle("Lunch")
         Panel {
             Column(Modifier.padding(16.dp), Arrangement.spacedBy(20.dp)) {
@@ -118,7 +120,7 @@ private fun NumberSetting(label: String, hint: String, value: Int, max: Int, onC
 private fun MoneyReminder(app: HearthApp) {
     val time by app.reminders.moneyTime.collectAsStateWithLifecycle()
     fun save(new: LocalTime?) = app.change { app.reminders.setMoneyTime(new) }
-    Column(Modifier.padding(start = 16.dp, end = 16.dp, bottom = 24.dp)) {
+    Column(Modifier.padding(start = 20.dp, end = 20.dp, bottom = 24.dp)) {
         SectionTitle("Money reminder")
         Panel {
             Column(Modifier.padding(16.dp), Arrangement.spacedBy(12.dp)) {
@@ -146,7 +148,7 @@ private fun BackupSection(app: HearthApp) {
     val pickFile = rememberLauncherForActivityResult(OpenDocument()) { file -> fileToRestore = file }
 
     val fileName = "${stringResource(R.string.app_name).lowercase()}-backup-${LocalDate.now()}.json"
-    Column(Modifier.padding(start = 16.dp, end = 16.dp, bottom = 32.dp)) {
+    Column(Modifier.padding(start = 20.dp, end = 20.dp, bottom = 24.dp)) {
         SectionTitle("Backup")
         Panel {
             Column(Modifier.padding(16.dp), Arrangement.spacedBy(12.dp)) {

@@ -2,15 +2,9 @@ package com.pavanmani.hearth.meals
 
 import android.content.ActivityNotFoundException
 import android.content.Intent
-import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.FlowRow
-import androidx.compose.foundation.layout.fillMaxSize
+import android.net.Uri
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.text.KeyboardOptions
-import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -22,7 +16,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.text.input.KeyboardType
-import androidx.compose.ui.unit.dp
 import androidx.core.net.toUri
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.pavanmani.hearth.HearthApp
@@ -32,12 +25,16 @@ import com.pavanmani.hearth.model.Diet
 import com.pavanmani.hearth.model.Recipe
 import com.pavanmani.hearth.model.RecipeStatus
 import com.pavanmani.hearth.model.Role
+import com.pavanmani.hearth.ui.ChipRow
 import com.pavanmani.hearth.ui.ChoiceChip
 import com.pavanmani.hearth.ui.Field
 import com.pavanmani.hearth.ui.FormButtons
+import com.pavanmani.hearth.ui.FormPage
 import com.pavanmani.hearth.ui.InputShape
 import com.pavanmani.hearth.ui.PageHeader
+import com.pavanmani.hearth.ui.SecondaryButton
 import com.pavanmani.hearth.ui.Segmented
+import com.pavanmani.hearth.ui.Surface
 import com.pavanmani.hearth.ui.inputColors
 
 /** Adds a recipe when [recipeId] is null, otherwise edits that recipe. */
@@ -81,73 +78,9 @@ private fun RecipeFields(app: HearthApp, existing: Recipe?, onDone: () -> Unit) 
         onDone()
     }
 
-    Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState())) {
-        PageHeader(if (existing == null) "New recipe" else "Edit recipe", onBack = onDone)
-        Column(
-            Modifier.padding(start = 20.dp, end = 20.dp, bottom = 32.dp),
-            verticalArrangement = Arrangement.spacedBy(20.dp),
-        ) {
-            val sentences = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences)
-            Field("Name") {
-                OutlinedTextField(
-                    name, { name = it }, Modifier.fillMaxWidth(),
-                    placeholder = { Text("e.g. Gongura pappu") },
-                    singleLine = true, shape = InputShape, colors = inputColors(), keyboardOptions = sentences,
-                )
-            }
-            Field("Used as") {
-                Segmented(listOf(Role.MAIN to "Main dish", Role.SIDE to "Side"), role, onSelect = {
-                    role = it
-                    if (it == Role.SIDE) category = Category.SIDE
-                })
-            }
-            Field("Contains egg?") {
-                Segmented(listOf(Diet.VEG to "Vegetarian", Diet.EGG to "Has egg"), diet, onSelect = { diet = it })
-            }
-            Field("Category") {
-                FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    for (choice in Category.entries) {
-                        ChoiceChip(choice.label, category == choice, onClick = { category = choice })
-                    }
-                }
-            }
-            Field(
-                "Protein per serving (g)",
-                hint = if (proteinG == null) "Enter 200 g or less." else "A rough estimate is fine. It drives the protein meter and side suggestions.",
-            ) {
-                OutlinedTextField(
-                    protein, { text -> protein = text.filter { it.isDigit() }.take(3) }, Modifier.fillMaxWidth(),
-                    placeholder = { Text("0") }, isError = proteinG == null,
-                    singleLine = true, shape = InputShape, colors = inputColors(),
-                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
-                )
-            }
-            Field("Status") {
-                Segmented(
-                    listOf(
-                        RecipeStatus.FAVOURITE to "Favourite",
-                        RecipeStatus.REGULAR to "Regular",
-                        RecipeStatus.WANT_TO_TRY to "Want to try",
-                    ),
-                    status,
-                    onSelect = { status = it },
-                )
-            }
-            Field("Recipe link", hint = "Paste an Instagram reel or any recipe page.") {
-                OutlinedTextField(
-                    link, { link = it }, Modifier.fillMaxWidth(),
-                    placeholder = { Text("https://") },
-                    singleLine = true, shape = InputShape, colors = inputColors(),
-                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Uri),
-                )
-            }
-            OpenLinkButton(app, link.trim())
-            Field("Notes and ingredients") {
-                OutlinedTextField(
-                    notes, { notes = it }, Modifier.fillMaxWidth(),
-                    minLines = 5, shape = InputShape, colors = inputColors(), keyboardOptions = sentences,
-                )
-            }
+    FormPage(
+        if (existing == null) "New recipe" else "Edit recipe", onClose = onDone,
+        buttons = {
             FormButtons(
                 saveLabel = if (existing == null) "Add recipe" else "Save changes",
                 canSave = name.isNotBlank() && proteinG != null,
@@ -158,6 +91,68 @@ private fun RecipeFields(app: HearthApp, existing: Recipe?, onDone: () -> Unit) 
                     onDone()
                 },
             )
+        },
+    ) {
+        val sentences = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences)
+        Field("Name") {
+            OutlinedTextField(
+                name, { name = it }, Modifier.fillMaxWidth(),
+                placeholder = { Text("e.g. Gongura pappu") },
+                singleLine = true, shape = InputShape, colors = inputColors(), keyboardOptions = sentences,
+            )
+        }
+        Field("Used as") {
+            Segmented(listOf(Role.MAIN to "Main dish", Role.SIDE to "Side"), role, onSelect = {
+                role = it
+                if (it == Role.SIDE) category = Category.SIDE
+            })
+        }
+        Field("Contains egg?") {
+            Segmented(listOf(Diet.VEG to "Vegetarian", Diet.EGG to "Has egg"), diet, onSelect = { diet = it })
+        }
+        Field("Category") {
+            ChipRow {
+                for (choice in Category.entries) {
+                    ChoiceChip(choice.label, category == choice, onClick = { category = choice })
+                }
+            }
+        }
+        Field(
+            "Protein per serving (g)",
+            hint = if (proteinG == null) "Enter 200 g or less." else "A rough estimate is fine. It drives the protein meter and side suggestions.",
+        ) {
+            OutlinedTextField(
+                protein, { text -> protein = text.filter { it.isDigit() }.take(3) }, Modifier.fillMaxWidth(),
+                placeholder = { Text("0") }, isError = proteinG == null,
+                singleLine = true, shape = InputShape, colors = inputColors(),
+                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+            )
+        }
+        Field("Status") {
+            Segmented(
+                listOf(
+                    RecipeStatus.FAVOURITE to "Favourite",
+                    RecipeStatus.REGULAR to "Regular",
+                    RecipeStatus.WANT_TO_TRY to "Want to try",
+                ),
+                status,
+                onSelect = { status = it },
+            )
+        }
+        Field("Recipe link", hint = "Paste an Instagram reel or any recipe page.") {
+            OutlinedTextField(
+                link, { link = it }, Modifier.fillMaxWidth(),
+                placeholder = { Text("https://") },
+                singleLine = true, shape = InputShape, colors = inputColors(),
+                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Uri),
+            )
+        }
+        OpenLinkButton(app, link.trim())
+        Field("Notes and ingredients") {
+            OutlinedTextField(
+                notes, { notes = it }, Modifier.fillMaxWidth(),
+                minLines = 5, shape = InputShape, colors = inputColors(), keyboardOptions = sentences,
+            )
         }
     }
 }
@@ -167,7 +162,7 @@ private fun RecipeFields(app: HearthApp, existing: Recipe?, onDone: () -> Unit) 
 private fun OpenLinkButton(app: HearthApp, link: String) {
     if (!link.startsWith("https://") && !link.startsWith("http://")) return
     val context = LocalContext.current
-    SecondaryButton("Open link", R.drawable.ic_external_link, onClick = {
+    SecondaryButton("Open link", icon = R.drawable.ic_external_link, color = Surface, onClick = {
         try {
             context.startActivity(Intent(Intent.ACTION_VIEW, link.toUri()))
         } catch (_: ActivityNotFoundException) {

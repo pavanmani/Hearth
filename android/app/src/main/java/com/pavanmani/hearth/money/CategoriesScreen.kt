@@ -4,13 +4,10 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.Text
@@ -35,6 +32,7 @@ import com.pavanmani.hearth.ui.Field
 import com.pavanmani.hearth.ui.FormButtons
 import com.pavanmani.hearth.ui.Ink
 import com.pavanmani.hearth.ui.Muted
+import com.pavanmani.hearth.ui.Page
 import com.pavanmani.hearth.ui.PageHeader
 import com.pavanmani.hearth.ui.Panel
 import com.pavanmani.hearth.ui.PrimaryButton
@@ -42,6 +40,7 @@ import com.pavanmani.hearth.ui.Segmented
 import com.pavanmani.hearth.ui.SelectBox
 import com.pavanmani.hearth.ui.Sheet
 import com.pavanmani.hearth.ui.TextInput
+import kotlinx.coroutines.flow.map
 
 @Composable
 fun CategoriesScreen(app: HearthApp, onBack: () -> Unit) {
@@ -66,12 +65,12 @@ fun CategoriesScreen(app: HearthApp, onBack: () -> Unit) {
         }
     }
 
-    Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState())) {
+    Page {
         PageHeader("Categories", "Tap one to rename, move or archive it.", onBack)
-        Box(Modifier.padding(start = 16.dp, end = 16.dp, bottom = 16.dp)) {
+        Box(Modifier.padding(start = 20.dp, end = 20.dp, bottom = 16.dp)) {
             Segmented(listOf(CategoryKind.EXPENSE to "Spending", CategoryKind.INCOME to "Income"), kind, { kind = it })
         }
-        Panel(Modifier.padding(horizontal = 16.dp)) {
+        Panel(Modifier.padding(horizontal = 20.dp)) {
             rows(shown.filter { it.parentId == null }) { parent ->
                 rows(shown.filter { it.parentId == parent.id })
                 if (!parent.archived && kind == CategoryKind.EXPENSE) {
@@ -82,7 +81,7 @@ fun CategoriesScreen(app: HearthApp, onBack: () -> Unit) {
                 }
             }
         }
-        Column(Modifier.padding(16.dp)) {
+        Column(Modifier.padding(horizontal = 20.dp, vertical = 16.dp)) {
             PrimaryButton(
                 "Add a category", { editing = MoneyCategory(name = "", kind = kind, sortOrder = nextOrder(data, null)) },
                 Modifier.fillMaxWidth(), icon = R.drawable.ic_plus,

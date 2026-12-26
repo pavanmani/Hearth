@@ -3,19 +3,23 @@ package com.pavanmani.hearth.ui
 import androidx.annotation.DrawableRes
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.selection.toggleable
@@ -24,13 +28,14 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.Checkbox
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.FilterChipDefaults
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.ButtonDefaults
-import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Text
@@ -44,19 +49,24 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.layout.layout
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.LifecycleResumeEffect
 import com.pavanmani.hearth.R
+import com.pavanmani.hearth.model.now
 import java.time.LocalDate
 import java.time.format.DateTimeFormatter
+import java.time.temporal.ChronoUnit
 import java.util.Locale
 
 // Building blocks that several screens share, matching frontend/src/components/ui.tsx.
@@ -75,38 +85,7 @@ fun rememberToday(): LocalDate {
 /** For example `date.format("EEE d MMM")` gives "Fri 25 Dec". */
 fun LocalDate.format(pattern: String): String = format(DateTimeFormatter.ofPattern(pattern, Locale.ENGLISH))
 
-@Composable
-fun PageHeader(
-    title: String,
-    subtitle: String? = null,
-    onBack: (() -> Unit)? = null,
-    action: @Composable () -> Unit = {},
-) {
-    Row(
-        Modifier.fillMaxWidth().padding(start = 20.dp, end = 20.dp, top = 24.dp, bottom = 16.dp),
-        verticalAlignment = Alignment.Bottom,
-    ) {
-        Column(Modifier.weight(1f)) {
-            if (onBack != null) {
-                TextButton(onClick = onBack, contentPadding = PaddingValues(end = 12.dp)) {
-                    Icon(painterResource(R.drawable.ic_chevron_left), contentDescription = null, Modifier.size(18.dp))
-                    Text("Back")
-                }
-            }
-            Text(title, Modifier.semantics { heading() }, style = MaterialTheme.typography.headlineMedium, color = Ink)
-            if (subtitle != null) Text(subtitle, color = Muted, style = MaterialTheme.typography.bodyMedium)
-        }
-        action()
-    }
-}
-
 /** The main button of a screen, with an optional icon. */
-/** The quieter button, for the choice beside or below the main one. */
-@Composable
-fun SecondaryButton(label: String, onClick: () -> Unit, modifier: Modifier = Modifier, enabled: Boolean = true) {
-    OutlinedButton(onClick, modifier, enabled, colors = ButtonDefaults.outlinedButtonColors(containerColor = Surface)) { Text(label, color = Leaf) }
-}
-
 @Composable
 fun PrimaryButton(
     text: String,
@@ -115,13 +94,52 @@ fun PrimaryButton(
     enabled: Boolean = true,
     @DrawableRes icon: Int? = null,
 ) {
-    Button(onClick, modifier.heightIn(min = 44.dp), enabled, contentPadding = PaddingValues(horizontal = 16.dp)) {
-        if (icon != null) {
-            Icon(painterResource(icon), contentDescription = null, Modifier.size(18.dp))
-            Spacer(Modifier.width(6.dp))
-        }
-        Text(text)
+    Button(onClick, modifier.heightIn(min = 48.dp), enabled, contentPadding = PaddingValues(horizontal = 18.dp)) { ButtonLabel(text, icon) }
+}
+
+/** The quieter button, for the choice beside or below the main one. Use [color] Surface where there is no white card behind it. */
+@Composable
+fun SecondaryButton(
+    text: String,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+    enabled: Boolean = true,
+    @DrawableRes icon: Int? = null,
+    color: Color = Fill,
+) {
+    Button(
+        onClick, modifier.heightIn(min = 48.dp), enabled,
+        colors = ButtonDefaults.buttonColors(
+            containerColor = color, contentColor = Ink, disabledContainerColor = color, disabledContentColor = Muted.copy(alpha = 0.6f),
+        ),
+        contentPadding = PaddingValues(horizontal = 18.dp),
+    ) { ButtonLabel(text, icon) }
+}
+
+@Composable
+private fun ButtonLabel(text: String, icon: Int?) {
+    if (icon != null) {
+        Icon(painterResource(icon), contentDescription = null, Modifier.size(18.dp))
+        Spacer(Modifier.width(8.dp))
     }
+    Text(text, textAlign = TextAlign.Center)
+}
+
+/** A small square with an icon, in the colour of the section it belongs to. */
+@Composable
+fun IconTile(@DrawableRes icon: Int, style: PageStyle) {
+    Box(Modifier.size(40.dp).background(style.color, RoundedCornerShape(13.dp)), contentAlignment = Alignment.Center) {
+        Icon(painterResource(icon), contentDescription = null, Modifier.size(20.dp), tint = style.onColor)
+    }
+}
+
+/** A small rounded label, such as "Egg day". */
+@Composable
+fun Tag(text: String, color: Color = Fill) {
+    Text(
+        text, Modifier.background(color, CircleShape).padding(horizontal = 12.dp, vertical = 5.dp),
+        color = Ink, style = MaterialTheme.typography.labelLarge, maxLines = 1,
+    )
 }
 
 /** A white panel with thin lines between its rows, under an optional heading. */
@@ -130,35 +148,39 @@ fun <T> PanelSection(
     title: String?,
     items: List<T>,
     action: @Composable () -> Unit = {},
+    color: Color = Surface,
     row: @Composable (T) -> Unit,
 ) {
     if (items.isEmpty()) return
-    Column(Modifier.padding(start = 16.dp, end = 16.dp, bottom = 24.dp)) {
+    Column(Modifier.padding(start = 20.dp, end = 20.dp, bottom = 24.dp)) {
         if (title != null) SectionTitle(title, action)
-        Panel {
+        Panel(color = color) {
             items.forEachIndexed { index, item ->
-                if (index > 0) HorizontalDivider(color = Line)
+                if (index > 0) HorizontalDivider(Modifier.padding(horizontal = 16.dp), color = Line)
                 row(item)
             }
         }
     }
 }
 
+val PanelShape = RoundedCornerShape(24.dp)
+
 /** A white box with rounded corners. */
 @Composable
-fun Panel(modifier: Modifier = Modifier, content: @Composable ColumnScope.() -> Unit) {
-    Column(modifier.fillMaxWidth().clip(RoundedCornerShape(16.dp)).background(Surface), content = content)
+fun Panel(modifier: Modifier = Modifier, color: Color = Surface, content: @Composable ColumnScope.() -> Unit) {
+    Column(modifier.fillMaxWidth().clip(PanelShape).background(color), content = content)
 }
 
 @Composable
 fun SectionTitle(title: String, action: @Composable () -> Unit = {}) {
     Row(
-        Modifier.fillMaxWidth().padding(start = 4.dp, bottom = 8.dp),
+        Modifier.fillMaxWidth().heightIn(min = 48.dp),
         horizontalArrangement = Arrangement.SpaceBetween,
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        Text(title, Modifier.semantics { heading() }, color = Muted, style = MaterialTheme.typography.labelLarge)
-        action()
+        Text(title, Modifier.weight(1f).semantics { heading() }, color = Ink, style = MaterialTheme.typography.titleLarge)
+        // A text button has 12 dp of space inside it. This lines its words up with the card below.
+        Box(Modifier.offset(x = 12.dp)) { action() }
     }
 }
 
@@ -166,8 +188,10 @@ fun SectionTitle(title: String, action: @Composable () -> Unit = {}) {
 @Composable
 fun ChoiceChip(label: String, selected: Boolean, onClick: () -> Unit) {
     FilterChip(
-        selected, onClick, { Text(label) },
+        selected, onClick, { Text(label, Modifier.padding(horizontal = 8.dp)) },
+        Modifier.height(46.dp),
         shape = CircleShape,
+        border = null,
         colors = FilterChipDefaults.filterChipColors(
             containerColor = Surface,
             labelColor = Ink,
@@ -175,6 +199,65 @@ fun ChoiceChip(label: String, selected: Boolean, onClick: () -> Unit) {
             selectedLabelColor = Color.White,
         ),
     )
+}
+
+/** Chips in one line that scrolls sideways, right up to the edge of a screen with 20 dp margins. */
+@Composable
+fun ChipRow(modifier: Modifier = Modifier, chips: @Composable RowScope.() -> Unit) {
+    Row(
+        modifier.reachEdges(20.dp).horizontalScroll(rememberScrollState()).padding(horizontal = 20.dp),
+        Arrangement.spacedBy(8.dp), content = chips,
+    )
+}
+
+/** Draws something wider than the space it was given, by [by] on each side. */
+fun Modifier.reachEdges(by: Dp) = layout { content, limits ->
+    val extra = by.roundToPx()
+    val placed = content.measure(limits.copy(minWidth = limits.maxWidth + 2 * extra, maxWidth = limits.maxWidth + 2 * extra))
+    layout(limits.maxWidth, placed.height) { placed.place(-extra, 0) }
+}
+
+/** Seven days side by side, one of them chosen. [mark] may give a day a small dot. */
+@Composable
+fun DayStrip(dates: List<LocalDate>, chosen: LocalDate?, onChoose: (LocalDate) -> Unit, mark: (LocalDate) -> Color? = { null }) {
+    Row(Modifier.fillMaxWidth().clip(PanelShape).background(Surface).padding(horizontal = 6.dp, vertical = 6.dp).selectableGroup()) {
+        for (date in dates) {
+            val isChosen = date == chosen
+            Column(
+                Modifier
+                    .weight(1f)
+                    .clip(CircleShape)
+                    .background(if (isChosen) Leaf else Color.Transparent)
+                    .selectable(isChosen, role = Role.RadioButton, onClick = { onChoose(date) })
+                    .clearAndSetSemantics { contentDescription = date.format("EEEE d MMMM") }
+                    .padding(vertical = 10.dp),
+                horizontalAlignment = Alignment.CenterHorizontally,
+            ) {
+                Text(date.format("EEE"), color = if (isChosen) Color.White else Muted, style = MaterialTheme.typography.bodySmall)
+                Text(date.format("d"), color = if (isChosen) Color.White else Ink, style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold))
+                mark(date)?.let { Box(Modifier.padding(top = 4.dp).size(6.dp).background(if (isChosen) LeafBright else it, CircleShape)) }
+            }
+        }
+    }
+}
+
+/** Arrows to the one before and after, with what is showing between them. [unit] is what one step is, such as "week". */
+@Composable
+fun StepButtons(unit: String, onBack: () -> Unit, onNext: () -> Unit, canGoOn: Boolean = true, content: @Composable () -> Unit) {
+    Row(Modifier.padding(top = 4.dp), Arrangement.spacedBy(4.dp), Alignment.CenterVertically) {
+        // An icon sits in the middle of its 48 dp button, so move it left to line up with the text above.
+        IconButton(onBack, Modifier.offset(x = (-14).dp)) { Icon(painterResource(R.drawable.ic_chevron_left), "Previous $unit", tint = Ink) }
+        Box(Modifier.offset(x = (-14).dp)) { content() }
+        IconButton(onNext, Modifier.offset(x = (-14).dp), enabled = canGoOn) {
+            Icon(painterResource(R.drawable.ic_chevron_right), "Next $unit", tint = Ink.copy(alpha = if (canGoOn) 1f else 0.3f))
+        }
+    }
+}
+
+/** Such as "2 days late". */
+fun lateLabel(date: LocalDate, today: LocalDate): String {
+    val days = ChronoUnit.DAYS.between(date, today)
+    return if (days == 1L) "1 day late" else "$days days late"
 }
 
 @Composable
@@ -194,7 +277,7 @@ val mondayFirst = listOf(1, 2, 3, 4, 5, 6, 0)
 /** Seven buttons, Monday to Sunday, that can each be on or off. Days count from 0 = Sunday. */
 @Composable
 fun WeekdayButtons(chosen: Set<Int>, onColor: Color, onTextColor: Color, onChange: (Set<Int>) -> Unit) {
-    val shape = RoundedCornerShape(12.dp)
+    val shape = RoundedCornerShape(16.dp)
     Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
         for (day in mondayFirst) {
             val on = day in chosen
@@ -217,7 +300,7 @@ fun WeekdayButtons(chosen: Set<Int>, onColor: Color, onTextColor: Color, onChang
 
 /** A round tick box. The area you can tap is at least 48 dp, even when the circle is smaller. */
 @Composable
-fun RoundCheck(checked: Boolean, label: String, onChange: (Boolean) -> Unit, size: Dp = 28.dp) {
+fun RoundCheck(checked: Boolean, label: String, onChange: (Boolean) -> Unit, size: Dp = 32.dp) {
     Box(
         Modifier
             .size(48.dp)
@@ -230,7 +313,7 @@ fun RoundCheck(checked: Boolean, label: String, onChange: (Boolean) -> Unit, siz
             Modifier
                 .size(size)
                 .background(if (checked) Leaf else Surface, CircleShape)
-                .border(2.dp, if (checked) Leaf else Line, CircleShape),
+                .border(2.dp, if (checked) Leaf else Ring, CircleShape),
             contentAlignment = Alignment.Center,
         ) {
             if (checked) Icon(painterResource(R.drawable.ic_check), null, Modifier.size(size * 0.55f), tint = Color.White)
@@ -250,38 +333,42 @@ fun Field(label: String, modifier: Modifier = Modifier, hint: String? = null, co
     }
 }
 
-val InputShape = RoundedCornerShape(8.dp)
+val InputShape = RoundedCornerShape(16.dp)
 
+/** @param edge the line around the box, or Unspecified for the usual one. */
 @Composable
-fun inputColors() = OutlinedTextFieldDefaults.colors(
-    focusedContainerColor = Surface,
-    unfocusedContainerColor = Surface,
+fun inputColors(color: Color = Surface, edge: Color = Color.Unspecified) = OutlinedTextFieldDefaults.colors(
+    focusedContainerColor = color,
+    unfocusedContainerColor = color,
+    errorContainerColor = color,
+    unfocusedBorderColor = edge,
+    focusedBorderColor = edge,
     unfocusedPlaceholderColor = Muted,
     focusedPlaceholderColor = Muted,
 )
 
 /** Two or more choices side by side, one of them chosen. */
 @Composable
-fun <T> Segmented(options: List<Pair<T, String>>, selected: T, onSelect: (T) -> Unit) {
-    Row(Modifier.fillMaxWidth().background(LeafSoft, CircleShape).padding(4.dp).selectableGroup()) {
+fun <T> Segmented(options: List<Pair<T, String>>, selected: T, onSelect: (T) -> Unit, track: Color = Surface) {
+    Row(Modifier.fillMaxWidth().background(track, CircleShape).padding(4.dp).selectableGroup()) {
         for ((value, label) in options) {
             val isSelected = value == selected
             Box(
                 Modifier
                     .weight(1f)
-                    .heightIn(min = 44.dp)
+                    .heightIn(min = 48.dp)
                     .clip(CircleShape)
-                    .background(if (isSelected) Surface else Color.Transparent)
+                    .background(if (isSelected) Leaf else Color.Transparent)
                     .selectable(isSelected, role = Role.RadioButton, onClick = { onSelect(value) }),
                 contentAlignment = Alignment.Center,
             ) {
-                Text(label, color = if (isSelected) Leaf else Muted, style = MaterialTheme.typography.labelLarge)
+                Text(label, color = if (isSelected) Color.White else Ink, style = MaterialTheme.typography.labelLarge, textAlign = TextAlign.Center)
             }
         }
     }
 }
 
-/** The Save button at the end of a form, plus Delete when [deleteQuestion] is given. */
+/** The Save button of a form, plus Delete when [deleteQuestion] is given, or [other] when it is not. */
 @Composable
 fun FormButtons(
     saveLabel: String,
@@ -289,12 +376,19 @@ fun FormButtons(
     onSave: () -> Unit,
     deleteQuestion: String?,
     onDelete: () -> Unit,
+    problem: String? = null,
+    other: @Composable RowScope.() -> Unit = {},
 ) {
     var asking by remember { mutableStateOf(false) }
-    Row(Modifier.padding(top = 8.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-        PrimaryButton(saveLabel, onSave, Modifier.weight(1f), enabled = canSave)
-        if (deleteQuestion != null) {
-            OutlinedButton(onClick = { asking = true }, Modifier.heightIn(min = 44.dp)) { Text("Delete", color = Chili) }
+    Column {
+        if (problem != null) Text(problem, Modifier.padding(bottom = 10.dp), color = Chili, fontWeight = FontWeight.SemiBold)
+        Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+            if (deleteQuestion == null) {
+                other()
+            } else {
+                TextButton(onClick = { asking = true }, Modifier.heightIn(min = 48.dp)) { Text("Delete", color = Chili) }
+            }
+            PrimaryButton(saveLabel, onSave, Modifier.weight(1f), enabled = canSave)
         }
     }
     if (asking && deleteQuestion != null) {

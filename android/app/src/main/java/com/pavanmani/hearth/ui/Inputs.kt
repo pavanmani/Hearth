@@ -1,5 +1,6 @@
 package com.pavanmani.hearth.ui
 
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -21,6 +22,7 @@ import androidx.compose.material3.DatePickerDialog
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.LocalTextStyle
@@ -37,28 +39,32 @@ import androidx.compose.material3.rememberDatePickerState
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.material3.rememberTimePickerState
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.rotate
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import com.pavanmani.hearth.R
+import com.pavanmani.hearth.model.now
 import com.pavanmani.hearth.rules.parseRupees
 import java.time.Instant
 import java.time.LocalDate
@@ -66,6 +72,24 @@ import java.time.LocalTime
 import java.time.ZoneOffset
 
 // Boxes to type in or choose from, shared by the forms.
+
+/** True inside a [FormRow], where boxes lose their edges because the row is the box. */
+private val LocalInRow = staticCompositionLocalOf { false }
+
+/** One line of a white panel, with its label on the left and what you chose or typed on the right. */
+@Composable
+fun FormRow(label: String, content: @Composable () -> Unit) {
+    Row(Modifier.padding(horizontal = 16.dp), Arrangement.spacedBy(16.dp), Alignment.CenterVertically) {
+        Text(label, color = Muted)
+        Box(Modifier.weight(1f), contentAlignment = Alignment.CenterEnd) {
+            CompositionLocalProvider(LocalInRow provides true, content = content)
+        }
+    }
+}
+
+/** The thin line between two [FormRow]s. */
+@Composable
+fun RowLine() = HorizontalDivider(Modifier.padding(horizontal = 16.dp), color = Line)
 
 /** One line of text. */
 @Composable
@@ -75,10 +99,14 @@ fun TextInput(
     placeholder: String = "",
     keyboard: KeyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences),
 ) {
+    val inRow = LocalInRow.current
+    val style = if (inRow) LocalTextStyle.current.copy(textAlign = TextAlign.End, fontWeight = FontWeight.SemiBold) else LocalTextStyle.current
     OutlinedTextField(
         value, onChange, Modifier.fillMaxWidth(),
-        placeholder = { Text(placeholder) },
-        singleLine = true, shape = InputShape, colors = inputColors(), keyboardOptions = keyboard,
+        textStyle = style,
+        placeholder = { Text(placeholder, Modifier.fillMaxWidth(), style = style) },
+        singleLine = true, shape = InputShape, keyboardOptions = keyboard,
+        colors = if (inRow) inputColors(Color.Transparent, Color.Transparent) else inputColors(),
     )
 }
 
@@ -86,19 +114,23 @@ fun TextInput(
  * An amount in rupees. It holds what was typed; read it with parseRupees.
  *
  * @param startHere opens the keyboard on this box as soon as it appears.
+ * @param color behind the box. Transparent also hides its edge, for a page's header.
  */
 @Composable
-fun AmountInput(text: String, onChange: (String) -> Unit, large: Boolean = false, placeholder: String = "0", startHere: Boolean = false) {
+fun AmountInput(
+    text: String, onChange: (String) -> Unit, large: Boolean = false, placeholder: String = "0", startHere: Boolean = false, color: Color = Surface,
+) {
     val focus = remember { FocusRequester() }
     if (startHere) LaunchedEffect(Unit) { focus.requestFocus() }
-    val style = if (large) TextStyle(fontFamily = Serif, fontSize = 30.sp, color = Ink, fontFeatureSettings = "lnum") else LocalTextStyle.current
+    val style = if (large) BigNumberStyle.copy(color = Ink) else LocalTextStyle.current
+    val edge = if (color == Color.Transparent) Color.Transparent else Color.Unspecified
     OutlinedTextField(
         text, onChange, Modifier.fillMaxWidth().focusRequester(focus),
         textStyle = style,
-        prefix = { Text("₹ ", style = style, color = Muted) },
+        prefix = { Text("₹ ", style = style, color = if (large) Ink else Muted) },
         placeholder = { Text(placeholder, style = style, color = Muted) },
         isError = text.isNotEmpty() && parseRupees(text) == null,
-        singleLine = true, shape = InputShape, colors = inputColors(),
+        singleLine = true, shape = InputShape, colors = inputColors(color, edge),
         keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
     )
 }
@@ -114,6 +146,19 @@ fun PickerBox(
     placeholder: String = "None",
     isMenu: Boolean = false,
 ) {
+    if (LocalInRow.current) {
+        Row(
+            Modifier.fillMaxWidth().heightIn(min = 56.dp).clickable(enabled, onClick = onOpen),
+            Arrangement.spacedBy(8.dp, Alignment.End), Alignment.CenterVertically,
+        ) {
+            Text(
+                text ?: placeholder, Modifier.weight(1f, fill = false),
+                color = if (text == null || !enabled) Muted else Ink, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis,
+            )
+            Icon(painterResource(R.drawable.ic_chevron_right), null, Modifier.size(16.dp), tint = Muted)
+        }
+        return
+    }
     OutlinedButton(
         onOpen,
         Modifier.fillMaxWidth().heightIn(min = 56.dp),
@@ -171,8 +216,12 @@ fun DateInput(date: LocalDate?, onChange: (LocalDate) -> Unit, onClear: (() -> U
     var open by rememberSaveable { mutableStateOf(false) }
     val pattern = if (date?.year == LocalDate.now().year) "EEE d MMM" else "d MMM yyyy"
     PickerBox(date?.format(pattern), "date", onOpen = { open = true }, enabled = enabled, onClear = onClear)
-    if (!open) return
+    if (open) DateDialog(date, onChange, onClose = { open = false }, max)
+}
 
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+fun DateDialog(date: LocalDate?, onChange: (LocalDate) -> Unit, onClose: () -> Unit, max: LocalDate? = null) {
     // The picker counts dates as milliseconds in UTC, so convert with UTC and never the local time zone.
     fun LocalDate.toMillis() = atStartOfDay(ZoneOffset.UTC).toInstant().toEpochMilli()
     val picker = rememberDatePickerState(
@@ -183,14 +232,14 @@ fun DateInput(date: LocalDate?, onChange: (LocalDate) -> Unit, onClear: (() -> U
         },
     )
     DatePickerDialog(
-        onDismissRequest = { open = false },
+        onDismissRequest = { onClose() },
         confirmButton = {
             TextButton(onClick = {
                 picker.selectedDateMillis?.let { onChange(Instant.ofEpochMilli(it).atZone(ZoneOffset.UTC).toLocalDate()) }
-                open = false
+                onClose()
             }) { Text("OK") }
         },
-        dismissButton = { TextButton(onClick = { open = false }) { Text("Cancel") } },
+        dismissButton = { TextButton(onClick = { onClose() }) { Text("Cancel") } },
     ) {
         DatePicker(picker, Modifier.verticalScroll(rememberScrollState()))
     }
@@ -203,19 +252,23 @@ fun TimeInput(time: LocalTime?, enabled: Boolean, onChange: (LocalTime) -> Unit,
     PickerBox(
         time?.toString().takeIf { enabled }, "time", enabled = enabled, onOpen = { open = true }, onClear = onClear,
     )
-    if (!open) return
+    if (open) TimeDialog(time, onChange, onClose = { open = false })
+}
 
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+fun TimeDialog(time: LocalTime?, onChange: (LocalTime) -> Unit, onClose: () -> Unit) {
     val picker = rememberTimePickerState(initialHour = time?.hour ?: 9, initialMinute = time?.minute ?: 0)
     TimePickerDialog(
         title = { Text("Time", Modifier.padding(bottom = 16.dp)) },
-        onDismissRequest = { open = false },
+        onDismissRequest = { onClose() },
         confirmButton = {
             TextButton(onClick = {
                 onChange(LocalTime.of(picker.hour, picker.minute))
-                open = false
+                onClose()
             }) { Text("OK") }
         },
-        dismissButton = { TextButton(onClick = { open = false }) { Text("Cancel") } },
+        dismissButton = { TextButton(onClick = { onClose() }) { Text("Cancel") } },
     ) {
         TimePicker(picker)
     }
@@ -246,7 +299,7 @@ fun Sheet(title: String, onClose: () -> Unit, content: @Composable () -> Unit) {
             Modifier.verticalScroll(rememberScrollState()).imePadding().padding(start = 20.dp, end = 20.dp, bottom = 24.dp),
             verticalArrangement = Arrangement.spacedBy(20.dp),
         ) {
-            Text(title, Modifier.semantics { heading() }, fontFamily = Serif, fontSize = 22.sp, color = Ink)
+            Text(title, Modifier.semantics { heading() }, color = Ink, style = MaterialTheme.typography.headlineSmall)
             content()
         }
     }

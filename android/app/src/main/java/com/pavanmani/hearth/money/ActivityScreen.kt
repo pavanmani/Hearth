@@ -4,11 +4,7 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
-import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
-import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -16,13 +12,10 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.pavanmani.hearth.HearthApp
-import com.pavanmani.hearth.R
 import com.pavanmani.hearth.model.CategoryKind
 import com.pavanmani.hearth.model.Entry
 import com.pavanmani.hearth.model.EntryStatus
@@ -32,13 +25,15 @@ import com.pavanmani.hearth.rules.inMonth
 import com.pavanmani.hearth.rules.income
 import com.pavanmani.hearth.rules.spend
 import com.pavanmani.hearth.ui.Ink
-import com.pavanmani.hearth.ui.Leaf
 import com.pavanmani.hearth.ui.Muted
+import com.pavanmani.hearth.ui.OnHeader
 import com.pavanmani.hearth.ui.PanelSection
 import com.pavanmani.hearth.ui.SearchBox
 import com.pavanmani.hearth.ui.SelectBox
+import com.pavanmani.hearth.ui.StepButtons
 import com.pavanmani.hearth.ui.format
 import java.time.YearMonth
+import kotlinx.coroutines.flow.map
 
 /** One month's entries. The last four parameters are the filters it opens with. */
 @Composable
@@ -65,25 +60,17 @@ fun ActivityScreen(
             (search.isBlank() || it.mentions(search.trim(), data))
     }
 
-    MoneyPage("Activity", MoneySection.ACTIVITY, links) {
-        Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp), verticalAlignment = Alignment.CenterVertically) {
-            IconButton({ month = month.minusMonths(1) }) {
-                Icon(painterResource(R.drawable.ic_chevron_left), "Previous month", tint = Leaf)
-            }
-            Column(Modifier.weight(1f), horizontalAlignment = Alignment.CenterHorizontally) {
+    val received = shown.sumOf { it.income() }
+    MoneyPage(
+        MoneySection.ACTIVITY, links, "Spent in ${month.atDay(1).format(if (month.year == thisMonth.year) "MMMM" else "MMMM yyyy")}", shown.sumOf { it.spend() },
+        below = {
+            Text(if (received > 0) "${formatRupees(received)} received" else "Nothing received", color = OnHeader)
+            StepButtons("month", onBack = { month = month.minusMonths(1) }, onNext = { month = month.plusMonths(1) }, canGoOn = month < thisMonth) {
                 Text(month.atDay(1).format("MMMM yyyy"), color = Ink, fontWeight = FontWeight.SemiBold)
-                val received = shown.sumOf { it.income() }
-                Text(
-                    "Spent ${formatRupees(shown.sumOf { it.spend() })}" + if (received > 0) " · received ${formatRupees(received)}" else "",
-                    color = Muted, style = MaterialTheme.typography.bodySmall,
-                )
             }
-            IconButton({ month = month.plusMonths(1) }, enabled = month < thisMonth) {
-                Icon(painterResource(R.drawable.ic_chevron_right), "Next month", tint = if (month < thisMonth) Leaf else Muted.copy(alpha = 0.3f))
-            }
-        }
-
-        Column(Modifier.padding(horizontal = 16.dp, vertical = 8.dp), Arrangement.spacedBy(8.dp)) {
+        },
+    ) {
+        Column(Modifier.padding(horizontal = 20.dp), Arrangement.spacedBy(8.dp)) {
             SearchBox(search, { search = it }, placeholder = "Search payee, note, tag")
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 Filter("All accounts", data.accounts.map { it.id to it.name }, accountId, { accountId = it }, Modifier.weight(1f))

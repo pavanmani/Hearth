@@ -3,17 +3,12 @@ package com.pavanmani.hearth.tracker
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.text.KeyboardOptions
-import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Icon
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
@@ -40,6 +35,7 @@ import com.pavanmani.hearth.model.Activity
 import com.pavanmani.hearth.model.ActivityKind
 import com.pavanmani.hearth.ui.Field
 import com.pavanmani.hearth.ui.FormButtons
+import com.pavanmani.hearth.ui.FormPage
 import com.pavanmani.hearth.ui.InputShape
 import com.pavanmani.hearth.ui.Leaf
 import com.pavanmani.hearth.ui.PageHeader
@@ -47,6 +43,7 @@ import com.pavanmani.hearth.ui.Segmented
 import com.pavanmani.hearth.ui.WeekdayButtons
 import com.pavanmani.hearth.ui.inputColors
 import com.pavanmani.hearth.ui.mondayFirst
+import kotlinx.coroutines.flow.first
 
 private val habitColors = listOf(
     "#1f4d3a" to "green", "#c98a0c" to "yellow", "#b8432b" to "red", "#3b6ea5" to "blue", "#7a5195" to "purple",
@@ -90,52 +87,9 @@ private fun ActivityFields(app: HearthApp, existing: Activity?, nextSortOrder: I
         onDone()
     }
 
-    Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState())) {
-        PageHeader(if (existing == null) "New habit" else "Edit habit", onBack = onDone)
-        Column(
-            Modifier.padding(start = 20.dp, end = 20.dp, bottom = 32.dp),
-            verticalArrangement = Arrangement.spacedBy(20.dp),
-        ) {
-            Field("Name") {
-                OutlinedTextField(
-                    name, { name = it }, Modifier.fillMaxWidth(),
-                    placeholder = { Text("e.g. Gym, Study, Walk") },
-                    singleLine = true, shape = InputShape, colors = inputColors(),
-                    keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences),
-                )
-            }
-            Field("How you log it") {
-                Segmented(
-                    listOf(ActivityKind.CHECKBOX to "Done / not done", ActivityKind.TIMED to "Minutes"),
-                    kind,
-                    onSelect = { kind = it },
-                )
-            }
-            if (kind == ActivityKind.TIMED) {
-                Field("Daily goal (minutes)") {
-                    OutlinedTextField(
-                        minutes, { text -> minutes = text.filter { it.isDigit() }.take(4) }, Modifier.fillMaxWidth(),
-                        isError = goal == null,
-                        singleLine = true, shape = InputShape, colors = inputColors(),
-                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
-                    )
-                }
-            }
-            Field("Days", hint = if (weekdays.isEmpty()) "Choose at least one day." else null) {
-                WeekdayButtons(weekdays.toSet(), Leaf, Color.White, onChange = { weekdays = it.toList() })
-            }
-            Field("Colour") {
-                Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                    for ((hex, colorName) in habitColors) {
-                        ColorButton(hex, colorName, chosen = hex == color, onClick = { color = hex })
-                    }
-                }
-            }
-            if (existing != null) {
-                Field("Status") {
-                    Segmented(listOf(true to "Tracking", false to "Paused"), active, onSelect = { active = it })
-                }
-            }
+    FormPage(
+        if (existing == null) "New habit" else "Edit habit", onClose = onDone,
+        buttons = {
             FormButtons(
                 saveLabel = if (existing == null) "Add habit" else "Save changes",
                 canSave = name.isNotBlank() && weekdays.isNotEmpty() && (kind == ActivityKind.CHECKBOX || goal != null),
@@ -148,6 +102,47 @@ private fun ActivityFields(app: HearthApp, existing: Activity?, nextSortOrder: I
                     onDone()
                 },
             )
+        },
+    ) {
+        Field("Name") {
+            OutlinedTextField(
+                name, { name = it }, Modifier.fillMaxWidth(),
+                placeholder = { Text("e.g. Gym, Study, Walk") },
+                singleLine = true, shape = InputShape, colors = inputColors(),
+                keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences),
+            )
+        }
+        Field("How you log it") {
+            Segmented(
+                listOf(ActivityKind.CHECKBOX to "Done / not done", ActivityKind.TIMED to "Minutes"),
+                kind,
+                onSelect = { kind = it },
+            )
+        }
+        if (kind == ActivityKind.TIMED) {
+            Field("Daily goal (minutes)") {
+                OutlinedTextField(
+                    minutes, { text -> minutes = text.filter { it.isDigit() }.take(4) }, Modifier.fillMaxWidth(),
+                    isError = goal == null,
+                    singleLine = true, shape = InputShape, colors = inputColors(),
+                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+                )
+            }
+        }
+        Field("Days", hint = if (weekdays.isEmpty()) "Choose at least one day." else null) {
+            WeekdayButtons(weekdays.toSet(), Leaf, Color.White, onChange = { weekdays = it.toList() })
+        }
+        Field("Colour") {
+            Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                for ((hex, colorName) in habitColors) {
+                    ColorButton(hex, colorName, chosen = hex == color, onClick = { color = hex })
+                }
+            }
+        }
+        if (existing != null) {
+            Field("Status") {
+                Segmented(listOf(true to "Tracking", false to "Paused"), active, onSelect = { active = it })
+            }
         }
     }
 }

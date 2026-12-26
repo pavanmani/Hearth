@@ -5,13 +5,8 @@ import android.content.Intent
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.text.KeyboardOptions
-import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -24,10 +19,12 @@ import androidx.compose.ui.unit.dp
 import androidx.core.net.toUri
 import com.pavanmani.hearth.HearthApp
 import com.pavanmani.hearth.model.AccountKind
+import com.pavanmani.hearth.model.Category
 import com.pavanmani.hearth.model.CategoryKind
 import com.pavanmani.hearth.model.EntryStatus
 import com.pavanmani.hearth.model.EntryType
 import com.pavanmani.hearth.model.Recurring
+import com.pavanmani.hearth.model.now
 import com.pavanmani.hearth.rules.paiseToInput
 import com.pavanmani.hearth.rules.parseRupees
 import com.pavanmani.hearth.rules.recurringCalendarUrl
@@ -36,14 +33,17 @@ import com.pavanmani.hearth.ui.CheckLine
 import com.pavanmani.hearth.ui.DateInput
 import com.pavanmani.hearth.ui.Field
 import com.pavanmani.hearth.ui.FormButtons
+import com.pavanmani.hearth.ui.FormPage
 import com.pavanmani.hearth.ui.PageHeader
 import com.pavanmani.hearth.ui.PanelSection
 import com.pavanmani.hearth.ui.SecondaryButton
 import com.pavanmani.hearth.ui.Segmented
 import com.pavanmani.hearth.ui.SelectBox
+import com.pavanmani.hearth.ui.Surface
 import com.pavanmani.hearth.ui.TextInput
 import com.pavanmani.hearth.ui.format
 import java.time.LocalDate
+import kotlinx.coroutines.flow.map
 
 private val kinds = listOf(
     EntryType.EXPENSE to "Bill", EntryType.INCOME to "Income", EntryType.TRANSFER to "Card/loan", EntryType.INVEST to "SIP",
@@ -120,81 +120,83 @@ private fun RecurringFields(
         saving.run({ app.store.money.save(item) }, onDone)
     }
 
-    Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState())) {
-        PageHeader(existing?.name ?: "New repeating item", subtitle = if (existing?.active == false) "Paused" else null, onBack = onDone)
-        Column(Modifier.padding(start = 20.dp, end = 20.dp, bottom = 32.dp), Arrangement.spacedBy(20.dp)) {
-            Segmented(kinds, type, onSelect = {
-                if (it != type) categoryId = null
-                type = it
-            })
-            Field("Name") {
-                val example = when (type) {
-                    EntryType.INCOME -> "e.g. Salary"
-                    EntryType.INVEST -> "e.g. Flexi cap SIP"
-                    EntryType.TRANSFER -> "e.g. Home loan EMI"
-                    else -> "e.g. Rent"
-                }
-                TextInput(name, { name = it }, example)
-            }
-            Field("Amount", hint = if (varies) "You type the amount when you pay it. Card bills suggest the statement amount." else null) {
-                Column {
-                    if (!varies) AmountInput(amount, { amount = it })
-                    CheckLine("The amount varies (electricity, card bill)", varies, { varies = it })
-                }
-            }
-            Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                Field(if (type == EntryType.INCOME) "Paid into" else "Paid from", Modifier.weight(1f)) {
-                    AccountSelect(data, accountId, { accountId = it })
-                }
-                if (type == EntryType.TRANSFER) {
-                    Field("To", Modifier.weight(1f)) { AccountSelect(data, toAccountId, { toAccountId = it }, except = accountId) }
-                }
-            }
-            if (type == EntryType.INVEST) HoldingSelect(data, holdingId, { holdingId = it })
-            if (hasCategory) {
-                Field("Category") {
-                    CategorySelect(data, if (type == EntryType.INCOME) CategoryKind.INCOME else CategoryKind.EXPENSE, categoryId, { categoryId = it })
-                }
-            }
-            Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                Field("First due", Modifier.weight(1f), hint = "Its day of the month repeats.") { DateInput(firstDue, { firstDue = it }) }
-                Field("Repeats", Modifier.weight(1f)) { SelectBox(repeats, everyMonths, { everyMonths = it }) }
-            }
-            Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                Field("Ends on", Modifier.weight(1f), hint = "For an EMI's last month.") {
-                    DateInput(endsOn, { endsOn = it }, onClear = { endsOn = null }, enabled = everyMonths != null)
-                }
-                Field("Remind", Modifier.weight(1f), hint = "Days before, on Today.") {
-                    val days = (listOf(0, 1, 2, 3, 5, 7, 10, 14) + remindDays).distinct().sorted()
-                    SelectBox(days.map { it to if (it == 0) "On the day" else if (it == 1) "1 day" else "$it days" }, remindDays, { remindDays = it })
-                }
-            }
-            CheckLine(
-                "Autopay or auto-debit", autopay, { autopay = it },
-                hint = "Hearth enters it on the due date as \"to confirm\", so balances stay right and a failed debit still shows.",
-            )
-            Field("Tags") { TagInput(tags, typedTag, { typedTag = it }, { tags = it }, data.tags) }
-            Field("Where to pay", hint = "The bank or biller's page.") {
-                TextInput(link, { link = it }, "https://", KeyboardOptions(keyboardType = KeyboardType.Uri))
-            }
-            Field("Notes", hint = "Consumer number, and so on.") { TextInput(notes, { notes = it }) }
-            if (existing != null) {
-                Field("Status") { Segmented(listOf(true to "Active", false to "Paused"), active, { active = it }) }
-            }
-            Problem(saving)
+    FormPage(
+        existing?.name ?: "New repeating item", onClose = onDone,
+        subtitle = if (existing?.active == false) "Paused" else null,
+        after = { if (existing != null) History(data, existing, onEntry) },
+        buttons = {
             FormButtons(
+                problem = saving.problem,
                 saveLabel = if (existing == null) "Save" else "Save changes",
                 canSave = name.isNotBlank() && (varies || paise != null) && !saving.busy,
                 onSave = ::save,
                 deleteQuestion = existing?.let { "Delete \"${it.name}\"? Payments already made stay in your activity." },
                 onDelete = { if (existing != null) saving.run({ app.store.money.delete(existing) }, onDone) },
             )
-            if (existing != null) {
-                OpenLink(app, "Add to Google Calendar", recurringCalendarUrl(existing))
-                existing.link?.let { OpenLink(app, "Open the payment page", it) }
+        },
+    ) {
+        Segmented(kinds, type, onSelect = {
+            if (it != type) categoryId = null
+            type = it
+        })
+        Field("Name") {
+            val example = when (type) {
+                EntryType.INCOME -> "e.g. Salary"
+                EntryType.INVEST -> "e.g. Flexi cap SIP"
+                EntryType.TRANSFER -> "e.g. Home loan EMI"
+                else -> "e.g. Rent"
+            }
+            TextInput(name, { name = it }, example)
+        }
+        Field("Amount", hint = if (varies) "You type the amount when you pay it. Card bills suggest the statement amount." else null) {
+            Column {
+                if (!varies) AmountInput(amount, { amount = it })
+                CheckLine("The amount varies (electricity, card bill)", varies, { varies = it })
             }
         }
-        if (existing != null) History(data, existing, onEntry)
+        Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+            Field(if (type == EntryType.INCOME) "Paid into" else "Paid from", Modifier.weight(1f)) {
+                AccountSelect(data, accountId, { accountId = it })
+            }
+            if (type == EntryType.TRANSFER) {
+                Field("To", Modifier.weight(1f)) { AccountSelect(data, toAccountId, { toAccountId = it }, except = accountId) }
+            }
+        }
+        if (type == EntryType.INVEST) HoldingSelect(data, holdingId, { holdingId = it })
+        if (hasCategory) {
+            Field("Category") {
+                CategorySelect(data, if (type == EntryType.INCOME) CategoryKind.INCOME else CategoryKind.EXPENSE, categoryId, { categoryId = it })
+            }
+        }
+        Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+            Field("First due", Modifier.weight(1f), hint = "Its day of the month repeats.") { DateInput(firstDue, { firstDue = it }) }
+            Field("Repeats", Modifier.weight(1f)) { SelectBox(repeats, everyMonths, { everyMonths = it }) }
+        }
+        Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+            Field("Ends on", Modifier.weight(1f), hint = "For an EMI's last month.") {
+                DateInput(endsOn, { endsOn = it }, onClear = { endsOn = null }, enabled = everyMonths != null)
+            }
+            Field("Remind", Modifier.weight(1f), hint = "Days before, on Today.") {
+                val days = (listOf(0, 1, 2, 3, 5, 7, 10, 14) + remindDays).distinct().sorted()
+                SelectBox(days.map { it to if (it == 0) "On the day" else if (it == 1) "1 day" else "$it days" }, remindDays, { remindDays = it })
+            }
+        }
+        CheckLine(
+            "Autopay or auto-debit", autopay, { autopay = it },
+            hint = "Hearth enters it on the due date as \"to confirm\", so balances stay right and a failed debit still shows.",
+        )
+        Field("Tags") { TagInput(tags, typedTag, { typedTag = it }, { tags = it }, data.tags) }
+        Field("Where to pay", hint = "The bank or biller's page.") {
+            TextInput(link, { link = it }, "https://", KeyboardOptions(keyboardType = KeyboardType.Uri))
+        }
+        Field("Notes", hint = "Consumer number, and so on.") { TextInput(notes, { notes = it }) }
+        if (existing != null) {
+            Field("Status") { Segmented(listOf(true to "Active", false to "Paused"), active, { active = it }) }
+        }
+        if (existing != null) {
+            OpenLink(app, "Add to Google Calendar", recurringCalendarUrl(existing))
+            existing.link?.let { OpenLink(app, "Open the payment page", it) }
+        }
     }
 }
 
@@ -211,7 +213,7 @@ private fun OpenLink(app: HearthApp, label: String, url: String) {
                 app.error.value = "No app on this phone can open that link."
             }
         },
-        Modifier.fillMaxWidth(),
+        Modifier.fillMaxWidth(), color = Surface,
     )
 }
 

@@ -35,19 +35,19 @@ import com.pavanmani.hearth.model.Diet
 import com.pavanmani.hearth.model.Recipe
 import com.pavanmani.hearth.model.RecipeStatus
 import com.pavanmani.hearth.ui.EggText
+import com.pavanmani.hearth.ui.Fill
 import com.pavanmani.hearth.ui.Ink
 import com.pavanmani.hearth.ui.Leaf
-import com.pavanmani.hearth.ui.LeafSoft
 import com.pavanmani.hearth.ui.Muted
 import com.pavanmani.hearth.ui.Turmeric
-import com.pavanmani.hearth.ui.Yolk
+import com.pavanmani.hearth.ui.YolkDeep
 
 /** The day's diet switch. When on, a fried egg slides across a yolk-coloured track. */
 @Composable
 fun EggDaySwitch(isEggDay: Boolean, onChange: (Boolean) -> Unit) {
     // -1 is the left end and 1 is the right; Compose fills in the steps between them.
     val position by animateFloatAsState(if (isEggDay) 1f else -1f, label = "egg position")
-    val track by animateColorAsState(if (isEggDay) Yolk else Color.White.copy(alpha = 0.7f), label = "egg track")
+    val track by animateColorAsState(if (isEggDay) YolkDeep else Fill, label = "egg track")
     Box(
         Modifier
             .size(width = 148.dp, height = 48.dp)
@@ -70,7 +70,7 @@ fun EggDaySwitch(isEggDay: Boolean, onChange: (Boolean) -> Unit) {
                 .background(if (isEggDay) Color.White else Leaf, CircleShape),
             contentAlignment = Alignment.Center,
         ) {
-            Box(Modifier.size(16.dp).background(if (isEggDay) Turmeric else LeafSoft.copy(alpha = 0.4f), CircleShape))
+            Box(Modifier.size(16.dp).background(if (isEggDay) Turmeric else Fill.copy(alpha = 0.4f), CircleShape))
         }
     }
 }
@@ -84,7 +84,7 @@ fun ProteinMeter(protein: Int, target: Int) {
             Text("$protein g protein", style = style, fontWeight = FontWeight.SemiBold, color = Ink)
             Text(if (met) "Target met" else "${target - protein} g short of $target g", style = style, color = Muted)
         }
-        Box(Modifier.padding(top = 6.dp).fillMaxWidth().height(8.dp).clip(CircleShape).background(LeafSoft)) {
+        Box(Modifier.padding(top = 6.dp).fillMaxWidth().height(8.dp).clip(CircleShape).background(Fill)) {
             val progress = (protein.toFloat() / target.coerceAtLeast(1)).coerceIn(0f, 1f)
             Box(Modifier.fillMaxHeight().fillMaxWidth(progress).background(if (met) Leaf else Turmeric, CircleShape))
         }

@@ -4,12 +4,9 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.text.KeyboardOptions
-import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -28,9 +25,12 @@ import com.pavanmani.hearth.model.Account
 import com.pavanmani.hearth.model.AccountKind
 import com.pavanmani.hearth.model.EntryStatus
 import com.pavanmani.hearth.model.EntryType
+import com.pavanmani.hearth.model.now
 import com.pavanmani.hearth.rules.BillStatus
 import com.pavanmani.hearth.rules.CardStatement
 import com.pavanmani.hearth.rules.formatRupees
+import com.pavanmani.hearth.rules.netWorth
+import com.pavanmani.hearth.rules.occurrences
 import com.pavanmani.hearth.rules.owed
 import com.pavanmani.hearth.rules.paiseToInput
 import com.pavanmani.hearth.rules.parseRupees
@@ -39,9 +39,12 @@ import com.pavanmani.hearth.ui.Chili
 import com.pavanmani.hearth.ui.DateInput
 import com.pavanmani.hearth.ui.Field
 import com.pavanmani.hearth.ui.FormButtons
+import com.pavanmani.hearth.ui.FormPage
 import com.pavanmani.hearth.ui.Ink
-import com.pavanmani.hearth.ui.Leaf
+import com.pavanmani.hearth.ui.MoneyMid
 import com.pavanmani.hearth.ui.Muted
+import com.pavanmani.hearth.ui.OnHeader
+import com.pavanmani.hearth.ui.Page
 import com.pavanmani.hearth.ui.PageHeader
 import com.pavanmani.hearth.ui.PanelSection
 import com.pavanmani.hearth.ui.PrimaryButton
@@ -49,12 +52,14 @@ import com.pavanmani.hearth.ui.SecondaryButton
 import com.pavanmani.hearth.ui.Segmented
 import com.pavanmani.hearth.ui.SelectBox
 import com.pavanmani.hearth.ui.Sheet
+import com.pavanmani.hearth.ui.Surface
 import com.pavanmani.hearth.ui.TextInput
 import com.pavanmani.hearth.ui.Turmeric
 import com.pavanmani.hearth.ui.format
 import java.time.LocalDate
 import java.time.YearMonth
 import kotlin.math.abs
+import kotlinx.coroutines.flow.map
 
 private val groups = listOf(
     "Bank and cash" to listOf(AccountKind.BANK, AccountKind.CASH, AccountKind.WALLET),
@@ -67,9 +72,13 @@ fun AccountsScreen(app: HearthApp, links: MoneyLinks) {
     val data = moneyData(app) ?: return
     var showArchived by rememberSaveable { mutableStateOf(false) }
     val (archived, open) = data.accounts.partition { it.archived }
+    val worth = netWorth(data.accounts, data.balances, emptyList())
+    val debts = -(worth.cardsPaise + worth.loansPaise)
     MoneyPage(
-        "Accounts", MoneySection.ACCOUNTS, links,
-        action = { TextButton({ links.editAccount(null) }) { Text("Add an account") } },
+        MoneySection.ACCOUNTS, links, "In bank and cash", worth.bankCashPaise,
+        numberColor = if (worth.bankCashPaise < 0) Chili else Ink,
+        action = { SecondaryButton("Add an account", { links.editAccount(null) }, color = Surface) },
+        below = { if (debts > 0) Text("${formatRupees(debts)} owed on cards and loans", color = OnHeader) },
     ) {
         if (open.isEmpty()) {
             Hint("Start with your bank accounts, cash, cards and loans, each with today's balance. Everything you log then keeps them up to date.")
@@ -96,7 +105,7 @@ private fun AccountRow(data: MoneyData, account: Account, onOpen: () -> Unit) {
         account.institution ?: account.kind.label
     }
     Column(Modifier.clickable(onClick = onOpen)) {
-        MoneyRow(account.name + (account.last4?.let { " ··$it" } ?: ""), detail, onClick = null) {
+        MoneyRow(account.name + (account.last4?.let { " •• $it" } ?: ""), detail, onClick = null) {
             if (account.kind.isDebt) {
                 Amount(formatRupees(owed(balance)))
                 Text("owed", color = Muted, style = MaterialTheme.typography.bodySmall)
@@ -107,7 +116,7 @@ private fun AccountRow(data: MoneyData, account: Account, onOpen: () -> Unit) {
         val limit = account.creditLimitPaise ?: 0
         if (limit > 0) {
             val used = owed(balance).toFloat() / limit
-            Bar(used.coerceIn(0f, 1f), if (used > 0.75f) Chili else if (used > 0.3f) Turmeric else Leaf, Modifier.padding(start = 16.dp, end = 16.dp, bottom = 12.dp))
+            Bar(used.coerceIn(0f, 1f), if (used > 0.75f) Chili else if (used > 0.3f) Turmeric else MoneyMid, Modifier.padding(start = 16.dp, end = 16.dp, bottom = 12.dp))
         }
     }
 }
@@ -127,23 +136,24 @@ fun AccountScreen(app: HearthApp, accountId: String, links: MoneyLinks, onBack: 
     val statement = data.statement(account)
     val bill = data.recurring.find { it.toAccountId == account.id && it.active }
 
-    Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState())) {
-        val about = listOfNotNull(account.kind.label, account.institution, account.last4?.let { "··$it" }, if (account.archived) "archived" else null)
-        PageHeader(account.name, about.joinToString(" · "), onBack) { TextButton({ links.editAccount(account.id) }) { Text("Edit") } }
-        BigNumber(
-            if (debt) "You owe" else "Balance",
-            if (debt) owed(balance) else balance,
-            if (!debt && balance < 0) Chili else Ink,
-        ) {
-            if (statement != null) StatementText(statement, account, owed(balance))
-            Row(Modifier.padding(top = 12.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                SecondaryButton("Reconcile", { reconciling = true })
-                if (debt && !account.archived) {
-                    TextButton({ links.newEntry(EntryType.TRANSFER, null, account.id, null) }) { Text("Pay something now") }
+    Page {
+        val about = listOfNotNull(account.kind.label, account.institution, account.last4?.let { "•• $it" }, if (account.archived) "archived" else null)
+        PageHeader(account.name, about.joinToString(", "), onBack, action = { SecondaryButton("Edit", { links.editAccount(account.id) }, color = Surface) }) {
+            BigNumber(
+                if (debt) "You owe" else "Balance",
+                if (debt) owed(balance) else balance,
+                if (!debt && balance < 0) Chili else Ink,
+            ) {
+                if (statement != null) StatementText(statement, account, owed(balance))
+                Row(Modifier.padding(top = 12.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    SecondaryButton("Reconcile", { reconciling = true }, color = Surface)
+                    if (debt && !account.archived) {
+                        SecondaryButton("Pay something now", { links.newEntry(EntryType.TRANSFER, null, account.id, null) }, color = Surface)
+                    }
                 }
-            }
-            if (account.kind == AccountKind.CARD && bill == null && !account.archived) {
-                TextButton({ links.newRecurring(EntryType.TRANSFER, account.id, null) }) { Text("Add its monthly bill") }
+                if (account.kind == AccountKind.CARD && bill == null && !account.archived) {
+                    TextButton({ links.newRecurring(EntryType.TRANSFER, account.id, null) }) { Text("Add its monthly bill") }
+                }
             }
         }
         if (bill != null) {
@@ -171,7 +181,7 @@ private fun StatementText(statement: CardStatement, account: Account, owed: Long
         Text("Statement ${statement.statementDate.format("d MMM")}: ${formatRupees(statement.statementPaise)}$note", color = Ink)
         val by = statement.dueDate?.let { " by ${it.format("d MMM")}" } ?: ""
         Text(if (statement.amountDuePaise > 0) "Still due: ${formatRupees(statement.amountDuePaise)}$by" else "Nothing left to pay on it.", color = Ink)
-        account.creditLimitPaise?.let { Text("Available: ${formatRupees(it - owed)} of ${formatRupees(it)}", color = Muted) }
+        account.creditLimitPaise?.let { Text("Available: ${formatRupees(it - owed)} of ${formatRupees(it)}", color = OnHeader) }
     }
 }
 
@@ -259,42 +269,11 @@ private fun AccountFields(app: HearthApp, data: MoneyData, existing: Account?, o
         saving.run({ app.store.money.save(account, data.today, from) }, onDone)
     }
 
-    Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState())) {
-        PageHeader(if (existing == null) "New account" else "Edit account", onBack = onDone)
-        Column(Modifier.padding(start = 20.dp, end = 20.dp, bottom = 32.dp), Arrangement.spacedBy(20.dp)) {
-            Field("Kind") { SelectBox(AccountKind.entries.map { it to it.label }, kind, { kind = it }, enabled = existing == null) }
-            Field("Name") {
-                TextInput(name, { name = it }, if (isCard) "e.g. HDFC Millennia" else if (kind == AccountKind.LOAN) "e.g. Home loan" else "e.g. SBI savings")
-            }
-            Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                Field(if (kind == AccountKind.LOAN) "Lender" else "Bank or app", Modifier.weight(1f)) { TextInput(institution, { institution = it }) }
-                Field("Last 4 digits", Modifier.weight(1f), hint = "Never the full number.") {
-                    TextInput(last4, { text -> last4 = text.filter { it in '0'..'9' }.take(4) }, keyboard = KeyboardOptions(keyboardType = KeyboardType.Number))
-                }
-            }
-            Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                Field(if (kind.isDebt) "Amount owed" else "Balance", Modifier.weight(1f)) { AmountInput(opening, { opening = it }) }
-                Field("As of", Modifier.weight(1f)) { DateInput(openingDate, { openingDate = it }, max = data.today) }
-            }
-            if (isCard) {
-                Field("Credit limit") { AmountInput(limit, { limit = it }, placeholder = "Optional") }
-                val days = listOf<Pair<Int?, String>>(null to "Not set") + (1..31).map { it to "$it" }
-                Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                    Field("Statement day", Modifier.weight(1f)) { SelectBox(days, statementDay, { statementDay = it }) }
-                    Field("Payment due day", Modifier.weight(1f)) { SelectBox(days, dueDay, { dueDay = it }) }
-                }
-                if (existing == null && dueDay != null) {
-                    Field("Its monthly bill", hint = "Shows under Bills each month with the statement amount.") {
-                        SelectBox(listOf<Pair<String?, String>>(null to "Don't add a bill") + banks.map { it.id to "Paid from ${it.name}" }, billFrom, { billFrom = it })
-                    }
-                }
-            }
-            Field("Notes") { TextInput(notes, { notes = it }) }
-            if (existing != null) {
-                Field("Status") { Segmented(listOf(false to "In use", true to "Archived"), archived, { archived = it }) }
-            }
-            Problem(saving)
+    FormPage(
+        if (existing == null) "New account" else "Edit account", onClose = onDone,
+        buttons = {
             FormButtons(
+                problem = saving.problem,
                 saveLabel = if (existing == null) "Add account" else "Save changes",
                 canSave = name.isNotBlank() && openingPaise != null && (limit.isBlank() || limitPaise != null) && !saving.busy,
                 onSave = ::save,
@@ -303,6 +282,38 @@ private fun AccountFields(app: HearthApp, data: MoneyData, existing: Account?, o
                     if (existing != null) saving.run({ app.tellRemoved(existing.name, app.store.money.delete(existing)) }, onDeleted)
                 },
             )
+        },
+    ) {
+        Field("Kind") { SelectBox(AccountKind.entries.map { it to it.label }, kind, { kind = it }, enabled = existing == null) }
+        Field("Name") {
+            TextInput(name, { name = it }, if (isCard) "e.g. HDFC Millennia" else if (kind == AccountKind.LOAN) "e.g. Home loan" else "e.g. SBI savings")
+        }
+        Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+            Field(if (kind == AccountKind.LOAN) "Lender" else "Bank or app", Modifier.weight(1f)) { TextInput(institution, { institution = it }) }
+            Field("Last 4 digits", Modifier.weight(1f), hint = "Never the full number.") {
+                TextInput(last4, { text -> last4 = text.filter { it in '0'..'9' }.take(4) }, keyboard = KeyboardOptions(keyboardType = KeyboardType.Number))
+            }
+        }
+        Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+            Field(if (kind.isDebt) "Amount owed" else "Balance", Modifier.weight(1f)) { AmountInput(opening, { opening = it }) }
+            Field("As of", Modifier.weight(1f)) { DateInput(openingDate, { openingDate = it }, max = data.today) }
+        }
+        if (isCard) {
+            Field("Credit limit") { AmountInput(limit, { limit = it }, placeholder = "Optional") }
+            val days = listOf<Pair<Int?, String>>(null to "Not set") + (1..31).map { it to "$it" }
+            Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                Field("Statement day", Modifier.weight(1f)) { SelectBox(days, statementDay, { statementDay = it }) }
+                Field("Payment due day", Modifier.weight(1f)) { SelectBox(days, dueDay, { dueDay = it }) }
+            }
+            if (existing == null && dueDay != null) {
+                Field("Its monthly bill", hint = "Shows under Bills each month with the statement amount.") {
+                    SelectBox(listOf<Pair<String?, String>>(null to "Don't add a bill") + banks.map { it.id to "Paid from ${it.name}" }, billFrom, { billFrom = it })
+                }
+            }
+        }
+        Field("Notes") { TextInput(notes, { notes = it }) }
+        if (existing != null) {
+            Field("Status") { Segmented(listOf(false to "In use", true to "Archived"), archived, { archived = it }) }
         }
     }
 }

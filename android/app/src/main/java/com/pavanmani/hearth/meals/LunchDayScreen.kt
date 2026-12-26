@@ -3,17 +3,14 @@ package com.pavanmani.hearth.meals
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -33,7 +30,6 @@ import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import com.pavanmani.hearth.HearthApp
 import com.pavanmani.hearth.R
 import com.pavanmani.hearth.model.Category
@@ -43,24 +39,28 @@ import com.pavanmani.hearth.model.RecipeStatus
 import com.pavanmani.hearth.model.Role
 import com.pavanmani.hearth.rules.allowedOn
 import com.pavanmani.hearth.ui.Chili
+import com.pavanmani.hearth.ui.ChipRow
 import com.pavanmani.hearth.ui.ChoiceChip
+import com.pavanmani.hearth.ui.Fill
 import com.pavanmani.hearth.ui.Ink
 import com.pavanmani.hearth.ui.Leaf
-import com.pavanmani.hearth.ui.LeafSoft
 import com.pavanmani.hearth.ui.Line
 import com.pavanmani.hearth.ui.Muted
+import com.pavanmani.hearth.ui.Page
 import com.pavanmani.hearth.ui.PageHeader
 import com.pavanmani.hearth.ui.Panel
+import com.pavanmani.hearth.ui.PanelShape
 import com.pavanmani.hearth.ui.PrimaryButton
 import com.pavanmani.hearth.ui.SearchBox
+import com.pavanmani.hearth.ui.SecondaryButton
 import com.pavanmani.hearth.ui.SectionTitle
 import com.pavanmani.hearth.ui.Segmented
-import com.pavanmani.hearth.ui.Serif
 import com.pavanmani.hearth.ui.Surface
 import com.pavanmani.hearth.ui.Yolk
 import com.pavanmani.hearth.ui.format
 import java.time.LocalDate
 import kotlin.math.abs
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
 
 /** Plan one day's lunch: egg or veg day, the main dish and the sides. Every tap saves at once. */
@@ -81,7 +81,7 @@ fun LunchDayScreen(app: HearthApp, date: LocalDate, onBack: () -> Unit) {
         if (suggestion.main != null) save(suggestion.main, sides.ifEmpty { suggestion.sides })
     }
 
-    Column(Modifier.fillMaxSize().verticalScroll(scroll)) {
+    Page(scroll) {
         PageHeader(date.format("EEEE"), date.format("d MMMM yyyy"), onBack)
         EggDayBox(
             isEggDay,
@@ -89,13 +89,13 @@ fun LunchDayScreen(app: HearthApp, date: LocalDate, onBack: () -> Unit) {
             onChange = { app.change { app.store.setEggDay(date, it) } },
             onRemoveEgg = { save(main?.takeIf { it.diet == Diet.VEG }, sides.filter { it.diet == Diet.VEG }) },
         )
-        Column(Modifier.padding(start = 16.dp, end = 16.dp, bottom = 24.dp)) {
+        Column(Modifier.padding(start = 20.dp, end = 20.dp, bottom = 24.dp)) {
             SectionTitle("Main dish")
             Panel {
                 MainDish(main, onSuggest = ::suggest, onClear = { save(null, sides) })
             }
         }
-        Column(Modifier.padding(start = 16.dp, end = 16.dp, bottom = 24.dp)) {
+        Column(Modifier.padding(start = 20.dp, end = 20.dp, bottom = 24.dp)) {
             SectionTitle("Sides") {
                 TextButton(onClick = { save(main, planner.suggestSidesFor(date)) }) { Text("Suggest for protein") }
             }
@@ -125,12 +125,12 @@ fun LunchDayScreen(app: HearthApp, date: LocalDate, onBack: () -> Unit) {
 
 @Composable
 private fun EggDayBox(isEggDay: Boolean, eggDishes: List<Recipe>, onChange: (Boolean) -> Unit, onRemoveEgg: () -> Unit) {
-    val color by animateColorAsState(if (isEggDay) Yolk.copy(alpha = 0.6f) else LeafSoft, label = "egg day box")
+    val color by animateColorAsState(if (isEggDay) Yolk else Surface, label = "egg day box")
     Column(
         Modifier
-            .padding(start = 16.dp, end = 16.dp, bottom = 24.dp)
+            .padding(start = 20.dp, end = 20.dp, bottom = 24.dp)
             .fillMaxWidth()
-            .background(color, RoundedCornerShape(16.dp))
+            .background(color, PanelShape)
             .padding(16.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
@@ -144,7 +144,7 @@ private fun EggDayBox(isEggDay: Boolean, eggDishes: List<Recipe>, onChange: (Boo
         }
         if (!isEggDay && eggDishes.isNotEmpty()) {
             Row(
-                Modifier.background(Surface, RoundedCornerShape(12.dp)).padding(start = 12.dp),
+                Modifier.background(Surface, RoundedCornerShape(16.dp)).padding(start = 12.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 val verb = if (eggDishes.size == 1) "has" else "have"
@@ -162,14 +162,14 @@ private fun MainDish(main: Recipe?, onSuggest: () -> Unit, onClear: () -> Unit) 
             Text("No dish picked yet. Get a suggestion, or choose one below.", color = Muted)
             PrimaryButton("Suggest a dish", onSuggest, Modifier.padding(top = 12.dp), icon = R.drawable.ic_shuffle)
         } else {
-            Text(main.name, fontFamily = Serif, fontSize = 24.sp, lineHeight = 30.sp, color = Ink)
+            Text(main.name, color = Ink, style = MaterialTheme.typography.headlineSmall)
             Text(
-                "${main.category.label} · ${main.proteinG} g protein",
+                "${main.category.label}, ${main.proteinG} g protein",
                 color = Muted,
                 style = MaterialTheme.typography.bodyMedium,
             )
             Row(Modifier.padding(top = 16.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                SecondaryButton("Suggest another", R.drawable.ic_shuffle, onSuggest)
+                SecondaryButton("Suggest another", onSuggest, icon = R.drawable.ic_shuffle)
                 TextButton(onClear) { Text("Clear") }
             }
         }
@@ -196,14 +196,14 @@ private fun DishPicker(
     }
 
     Column(
-        Modifier.padding(start = 16.dp, end = 16.dp, bottom = 24.dp),
+        Modifier.padding(start = 20.dp, end = 20.dp, bottom = 24.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
         SectionTitle(if (role == Role.MAIN) "Choose a dish" else "Add sides")
         Segmented(listOf(Role.MAIN to "Mains", Role.SIDE to "Sides"), role, onSelect = { role = it })
         SearchBox(search, onChange = { search = it })
         if (role == Role.MAIN) {
-            Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            ChipRow {
                 ChoiceChip("All", category == null, onClick = { category = null })
                 for (choice in allowed.map { it.category }.distinct().sorted()) {
                     ChoiceChip(choice.label, category == choice, onClick = { category = choice })
@@ -233,7 +233,7 @@ private fun DishRow(recipe: Recipe, chosen: Boolean, lastUsed: String?, onClick:
         Modifier
             .fillMaxWidth()
             .clickable(onClick = onClick)
-            .background(if (chosen) LeafSoft else Color.Transparent)
+            .background(if (chosen) Fill else Color.Transparent)
             .padding(horizontal = 16.dp, vertical = 12.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {

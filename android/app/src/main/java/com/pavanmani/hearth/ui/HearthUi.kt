@@ -1,18 +1,17 @@
 package com.pavanmani.hearth.ui
 
-import androidx.annotation.DrawableRes
 import androidx.compose.foundation.background
-import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.consumeWindowInsets
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.imePadding
+import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.statusBarsPadding
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
-import androidx.compose.material3.NavigationBar
-import androidx.compose.material3.NavigationBarItem
-import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Snackbar
 import androidx.compose.material3.SnackbarDuration
 import androidx.compose.material3.SnackbarHost
@@ -20,16 +19,19 @@ import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.SnackbarResult
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LifecycleResumeEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.navigation.NavBackStackEntry
 import androidx.navigation.NavDestination.Companion.hasRoute
 import androidx.navigation.NavDestination.Companion.hierarchy
 import androidx.navigation.NavGraph.Companion.findStartDestination
@@ -108,22 +110,26 @@ import kotlinx.serialization.Serializable
 @Serializable private object NotesHome
 @Serializable private data class EditNote(val id: String? = null)
 
-private class Tab(val route: Any, val home: Any, val label: String, @param:DrawableRes val icon: Int)
-
-private val tabs = listOf(
-    Tab(TodayTab, TodayHome, "Today", R.drawable.ic_sun),
-    Tab(MealsTab, MealsHome, "Meals", R.drawable.ic_cooking_pot),
-    Tab(TrackerTab, TrackerHome, "Tracker", R.drawable.ic_list_checks),
-    Tab(MoneyTab, MoneyHome, "Money", R.drawable.ic_wallet),
-    Tab(NotesTab, NotesHome, "Notes", R.drawable.ic_notebook_pen),
+private val menu = listOf(
+    MenuItem(TodayTab, TodayHome, "Today", R.drawable.ic_sun, TodayStyle),
+    MenuItem(MealsTab, MealsHome, "Meals", R.drawable.ic_cooking_pot, MealsStyle),
+    MenuItem(MoneyTab, MoneyHome, "Money", R.drawable.ic_wallet, MoneyStyle),
+    MenuItem(TrackerTab, TrackerHome, "Tracker", R.drawable.ic_list_checks, TrackerStyle),
+    MenuItem(NotesTab, NotesHome, "Notes", R.drawable.ic_notebook_pen, NotesStyle),
 )
 
-/** The frame around every screen: the error banner, the current screen, and the tabs at the bottom. */
+/** Screens with their own buttons at the bottom, so the menu steps aside. */
+private val forms = listOf(
+    EditRecipe::class, EditActivity::class, EditEntry::class, EditAccount::class, EditHolding::class, EditRecurring::class, EditNote::class,
+)
+
+/** The frame around every screen: the current screen, the floating menu, and messages. */
 @Composable
 fun HearthUi(app: HearthApp) {
     val navController = rememberNavController()
     val ready by app.ready.collectAsStateWithLifecycle()
     val error by app.error.collectAsStateWithLifecycle()
+    val current by navController.currentBackStackEntryAsState()
 
     val snackbar = remember { SnackbarHostState() }
     ShowMessages(app, snackbar)
@@ -132,21 +138,33 @@ fun HearthUi(app: HearthApp) {
         onPauseOrDispose { }
     }
 
-    Scaffold(
-        containerColor = Paper,
-        bottomBar = { BottomTabs(navController) },
-        snackbarHost = { SnackbarHost(snackbar) { Snackbar(it, containerColor = Ink, contentColor = Paper, actionColor = LeafSoft) } },
-    ) { padding ->
-        Column(Modifier.padding(padding).consumeWindowInsets(padding).imePadding()) {
-            error?.let { ErrorBanner(it, onDismiss = { app.error.value = null }) }
-            if (ready) {
-                Screens(app, navController)
-            } else if (error == null) {
-                Text("Loading…", Modifier.padding(24.dp), color = Muted)
-            }
+    // A Box stacks its children, so the menu and messages lie on top of the screen.
+    Box(Modifier.fillMaxSize().background(Paper)) {
+        if (ready) Screens(app, navController)
+        else if (error == null) Text("Loading…", Modifier.statusBarsPadding().padding(24.dp), color = Muted)
+
+        val inForm = forms.any { current?.destination?.hasRoute(it) == true }
+        if (ready && !inForm) {
+            FloatingMenu(
+                menu,
+                isSelected = { item -> current?.destination?.hierarchy?.any { it.hasRoute(item.route::class) } == true },
+                onSelect = { item ->
+                    // Tapping the page you are in returns to its first screen.
+                    val inside = current?.destination?.hierarchy?.any { it.hasRoute(item.route::class) } == true
+                    val wentHome = inside && navController.popBackStack(item.home, inclusive = false)
+                    if (!wentHome) navController.openTab(item.route)
+                },
+                Modifier.align(Alignment.BottomCenter),
+            )
         }
+        SnackbarHost(snackbar, Modifier.align(Alignment.BottomCenter).imePadding().navigationBarsPadding().padding(start = 8.dp, end = 8.dp, bottom = 84.dp)) {
+            Snackbar(it, shape = CircleShape, containerColor = MessageColor, contentColor = Color.White, actionColor = LeafBright)
+        }
+        error?.let { ErrorBanner(it, onDismiss = { app.error.value = null }) }
     }
 }
+
+private val MessageColor = Color(0xFF17352B)
 
 /** Shows app.message at the bottom for a few seconds, with Undo when there is something to undo. */
 @Composable
@@ -180,7 +198,7 @@ private fun Screens(app: HearthApp, navController: NavHostController) {
 
     NavHost(navController, startDestination = TodayTab) {
         navigation<TodayTab>(startDestination = TodayHome) {
-            composable<TodayHome> {
+            page<TodayHome>(TodayStyle) {
                 TodayScreen(
                     app,
                     onSettings = { open(Settings) },
@@ -190,36 +208,33 @@ private fun Screens(app: HearthApp, navController: NavHostController) {
                     onAllHabits = { navController.openTab(TrackerTab) },
                     onAllNotes = { navController.openTab(NotesTab) },
                     onBill = { open(EditRecurring(it)) },
-                    onAllBills = {
-                        navController.openTab(MoneyTab)
-                        open(MoneyBills)
-                    },
+                    onMoney = { navController.openTab(MoneyTab) },
                 )
             }
-            composable<Settings> { SettingsScreen(app, onBack = ::goBack) }
+            page<Settings>(TodayStyle) { SettingsScreen(app, onBack = ::goBack) }
         }
         navigation<MealsTab>(startDestination = MealsHome) {
-            composable<MealsHome> {
+            page<MealsHome>(MealsStyle) {
                 MealsScreen(app, onOpenDay = { open(LunchDay(it.toString())) }, onRecipes = { open(Recipes) })
             }
-            composable<LunchDay> {
+            page<LunchDay>(MealsStyle) {
                 LunchDayScreen(app, LocalDate.parse(it.toRoute<LunchDay>().date), onBack = ::goBack)
             }
-            composable<Recipes> { RecipesScreen(app, onEdit = { open(EditRecipe(it)) }, onBack = ::goBack) }
-            composable<EditRecipe> { RecipeForm(app, it.toRoute<EditRecipe>().id, onDone = ::goBack) }
+            page<Recipes>(MealsStyle) { RecipesScreen(app, onEdit = { open(EditRecipe(it)) }, onBack = ::goBack) }
+            page<EditRecipe>(MealsStyle) { RecipeForm(app, it.toRoute<EditRecipe>().id, onDone = ::goBack) }
         }
         navigation<TrackerTab>(startDestination = TrackerHome) {
-            composable<TrackerHome> {
+            page<TrackerHome>(TrackerStyle) {
                 TrackerScreen(app, onEdit = { open(EditActivity(it)) })
             }
-            composable<EditActivity> { ActivityForm(app, it.toRoute<EditActivity>().id, onDone = ::goBack) }
+            page<EditActivity>(TrackerStyle) { ActivityForm(app, it.toRoute<EditActivity>().id, onDone = ::goBack) }
         }
         moneyScreens(app, navController, ::open, ::goBack)
         navigation<NotesTab>(startDestination = NotesHome) {
-            composable<NotesHome> {
+            page<NotesHome>(NotesStyle) {
                 NotesScreen(app, onEdit = { open(EditNote(it)) })
             }
-            composable<EditNote> { NoteForm(app, it.toRoute<EditNote>().id, onDone = ::goBack) }
+            page<EditNote>(NotesStyle) { NoteForm(app, it.toRoute<EditNote>().id, onDone = ::goBack) }
         }
     }
 }
@@ -249,28 +264,28 @@ private fun NavGraphBuilder.moneyScreens(app: HearthApp, navController: NavHostC
         categories = { open(MoneyCategories) },
     )
     navigation<MoneyTab>(startDestination = MoneyHome) {
-        composable<MoneyHome> { OverviewScreen(app, links) }
-        composable<MoneyActivity> {
+        page<MoneyHome>(MoneyStyle) { OverviewScreen(app, links) }
+        page<MoneyActivity>(MoneyStyle) {
             val start = it.toRoute<MoneyActivity>()
             ActivityScreen(app, links, start.month?.let(YearMonth::parse), start.accountId, start.categoryId, start.tag)
         }
-        composable<MoneyBills> { BillsScreen(app, links) }
-        composable<MoneyAccounts> { AccountsScreen(app, links) }
-        composable<MoneyInvest> { InvestScreen(app, links) }
-        composable<MoneyCategories> { CategoriesScreen(app, onBack = goBack) }
-        composable<EditEntry> {
+        page<MoneyBills>(MoneyStyle) { BillsScreen(app, links) }
+        page<MoneyAccounts>(MoneyStyle) { AccountsScreen(app, links) }
+        page<MoneyInvest>(MoneyStyle) { InvestScreen(app, links) }
+        page<MoneyCategories>(MoneyStyle) { CategoriesScreen(app, onBack = goBack) }
+        page<EditEntry>(MoneyStyle) {
             val start = it.toRoute<EditEntry>()
             EntryForm(app, start.id, EntryStart(EntryType.valueOf(start.type), start.accountId, start.toAccountId, start.holdingId), onDone = goBack)
         }
-        composable<ShowAccount> { AccountScreen(app, it.toRoute<ShowAccount>().id, links, onBack = goBack) }
-        composable<EditAccount> {
+        page<ShowAccount>(MoneyStyle) { AccountScreen(app, it.toRoute<ShowAccount>().id, links, onBack = goBack) }
+        page<EditAccount>(MoneyStyle) {
             AccountForm(app, it.toRoute<EditAccount>().id, onDone = goBack, onDeleted = { links.section(MoneySection.ACCOUNTS) })
         }
-        composable<ShowHolding> { HoldingScreen(app, it.toRoute<ShowHolding>().id, links, onBack = goBack) }
-        composable<EditHolding> {
+        page<ShowHolding>(MoneyStyle) { HoldingScreen(app, it.toRoute<ShowHolding>().id, links, onBack = goBack) }
+        page<EditHolding>(MoneyStyle) {
             HoldingForm(app, it.toRoute<EditHolding>().id, onDone = goBack, onDeleted = { links.section(MoneySection.INVEST) })
         }
-        composable<EditRecurring> {
+        page<EditRecurring>(MoneyStyle) {
             val start = it.toRoute<EditRecurring>()
             val item = EntryStart(EntryType.valueOf(start.type), toAccountId = start.toAccountId, holdingId = start.holdingId)
             RecurringForm(app, start.id, item, onEntry = links.entry, onDone = goBack)
@@ -284,30 +299,17 @@ private fun NavHostController.openTab(tab: Any) = navigate(tab) {
     launchSingleTop = true
 }
 
-@Composable
-private fun BottomTabs(navController: NavHostController) {
-    val current by navController.currentBackStackEntryAsState()
-    NavigationBar(containerColor = Surface) {
-        for (tab in tabs) {
-            val selected = current?.destination?.hierarchy?.any { it.hasRoute(tab.route::class) } == true
-            NavigationBarItem(
-                selected = selected,
-                onClick = {
-                    // Tapping the tab you are in returns to its first screen.
-                    val wentHome = selected && navController.popBackStack(tab.home, inclusive = false)
-                    if (!wentHome) navController.openTab(tab.route)
-                },
-                icon = { Icon(painterResource(tab.icon), contentDescription = null) },
-                label = { Text(tab.label) },
-            )
-        }
+/** Adds a screen that is drawn in its section's colours. */
+private inline fun <reified T : Any> NavGraphBuilder.page(style: PageStyle, noinline content: @Composable (NavBackStackEntry) -> Unit) {
+    composable<T> { entry ->
+        CompositionLocalProvider(LocalPage provides style) { content(entry) }
     }
 }
 
 @Composable
 private fun ErrorBanner(message: String, onDismiss: () -> Unit) {
     Row(
-        Modifier.fillMaxWidth().background(ChiliSoft).padding(start = 20.dp),
+        Modifier.fillMaxWidth().background(ChiliSoft).statusBarsPadding().padding(start = 20.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Text(message, Modifier.weight(1f), color = Chili)
