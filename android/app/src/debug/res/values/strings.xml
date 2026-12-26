@@ -1,0 +1,4 @@
+<!-- Test builds get their own name, so you can tell them from the real app. -->
+<resources>
+    <string name="app_name">Hearth test</string>
+</resources>
