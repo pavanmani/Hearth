@@ -6,6 +6,10 @@ plugins {
     alias(libs.plugins.room)
 }
 
+// The permanent signing key lives outside this folder, so it can't end up on GitHub.
+// create-signing-key.sh makes it. Without it, only test builds can be installed.
+val signing = File(System.getenv("HEARTH_SIGNING") ?: "${System.getProperty("user.home")}/hearth-signing")
+
 android {
     // The package that generated code lives in.
     namespace = "com.pavanmani.hearth"
@@ -26,7 +30,21 @@ android {
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
 
+    signingConfigs {
+        if (signing.resolve("hearth.jks").exists()) {
+            create("release") {
+                storeFile = signing.resolve("hearth.jks")
+                storePassword = signing.resolve("password.txt").readText()
+                keyAlias = "hearth"
+                keyPassword = storePassword
+            }
+        }
+    }
+
     buildTypes {
+        release {
+            signingConfig = signingConfigs.findByName("release")
+        }
         debug {
             // Test builds install as a separate app, so running tests can never touch your real data.
             applicationIdSuffix = ".debug"
